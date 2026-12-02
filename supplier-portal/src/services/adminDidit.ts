@@ -80,3 +80,26 @@ export async function decideAdminIdentity(
     return false;
   }
 }
+
+/**
+ * Clears an earlier result (e.g. one approved on Didit's sandbox with made-up data) so the check can
+ * run again. Asks for the reason, which is kept with the verification record. Returns true if cleared.
+ */
+export async function resetAdminIdentity(type: DiditSubjectType, id: string, name: string): Promise<boolean> {
+  const what = type === 'shop' ? "the owner's identity check" : 'the business check';
+  const reason = window.prompt(
+    `Run ${what} for ${name} again?\n\n` +
+    `Their current result is cleared and they are asked to verify again` +
+    `${type === 'shop' ? ' (their SpazaSure Verified sticker is paused until they pass)' : ''}.\n\n` +
+    `Why? (e.g. "Approved during sandbox testing")`,
+  );
+  if (reason === null) return false;
+  try {
+    await api.post(`/compliance/identity/admin/${type}/${id}/reset`, { approve: false, reason });
+    toast.success(`${name} can verify again.`);
+    return true;
+  } catch (error) {
+    toast.error(apiErrorMessage(error, 'Could not reset the check'));
+    return false;
+  }
+}

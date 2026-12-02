@@ -125,4 +125,27 @@ public class AdminIdentityDecisionTests
 
         result.Should().BeOfType<ConflictObjectResult>();
     }
+
+    [Fact]
+    public async Task AdminResetsAnApproval_SoTheCheckCanRunAgain()
+    {
+        var (db, admin, shop) = Setup("Approved");
+
+        var result = await admin.ResetForAdmin("shop", shop.Id, new AdminDecisionBody(false, "Approved during sandbox testing"), CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        var saved = await db.SpazaShops.SingleAsync();
+        saved.IdentityCheckStatus.Should().BeNull();
+        saved.IdentityCheckSessionId.Should().BeNull();
+        saved.IdentityCheckNotes.Should().StartWith("Check reset by Lindiwe").And.Contain("was Approved").And.Contain("sandbox testing");
+        db.AuthAuditLogs.Should().Contain(l => l.Event == "identity_check_reset_by_admin:Approved");
+    }
+
+    [Fact]
+    public async Task ResetNeedsAReason()
+    {
+        var (_, admin, shop) = Setup("Approved");
+        (await admin.ResetForAdmin("shop", shop.Id, new AdminDecisionBody(false, ""), CancellationToken.None))
+            .Should().BeOfType<BadRequestObjectResult>();
+    }
 }

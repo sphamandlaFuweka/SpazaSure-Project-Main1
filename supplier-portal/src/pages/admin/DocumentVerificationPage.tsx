@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import clsx from 'clsx';
 import api, { resolveUploadUrl, apiErrorMessage } from '../../services/api';
-import { openAdminDiditCheck, decideAdminIdentity } from '../../services/adminDidit';
+import { openAdminDiditCheck, decideAdminIdentity, resetAdminIdentity } from '../../services/adminDidit';
 import { Spinner } from '../../components/ui';
 import { Building2, Receipt, Handshake, ClipboardList, Calendar, Mail, MapPin, type LucideIcon } from 'lucide-react';
 
@@ -222,6 +222,18 @@ export default function DocumentVerificationPage() {
   const decideIdentity = async (subjectId: string, name: string, approve: boolean, finding?: string | null) => {
     const type = activeTab === 'spaza' ? 'shop' : 'supplier';
     if (await decideAdminIdentity(type, subjectId, name, approve, finding)) refreshDocs();
+  };
+
+  /** Runs the Didit check from the admin console (suppliers: CIPC + sanctions; shops: ID seen in person + sanctions). */
+  const runIdentityCheck = async (subjectId: string, name: string) => {
+    const type = activeTab === 'spaza' ? 'shop' : 'supplier';
+    if (await openAdminDiditCheck(type, subjectId, name)) refreshDocs();
+  };
+
+  /** Clears an approval (e.g. one made on Didit's sandbox) so the check can run again. */
+  const resetIdentity = async (subjectId: string, name: string) => {
+    const type = activeTab === 'spaza' ? 'shop' : 'supplier';
+    if (await resetAdminIdentity(type, subjectId, name)) refreshDocs();
   };
 
   const handleApprove = async (doc: SupplierDoc) => {
@@ -538,13 +550,42 @@ export default function DocumentVerificationPage() {
                 {/* ── Document List ── */}
                 {isExpanded && (
                   <div className="border-t border-gray-100" style={{ animation: 'expandIn 0.25s ease-out' }}>
-                    {(group.identityNotes || group.identityStatus !== 'Approved') && (
+                    {/* Always shown: approved accounts need "Check again", the rest the Didit check or a manual decision */}
+                    {(
                       <div className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
                         <p className="text-xs font-bold text-amber-800 flex items-center gap-1.5"><AlertTriangle size={12} /> Identity verification details</p>
                         {group.identityNotes && (
                           <ul className="mt-1 list-disc pl-5 text-xs text-amber-700 space-y-0.5">
-                            {group.identityNotes.split('\n').map((note) => <li key={note}>{note}</li>)}
+                            {group.identityNotes.split('\n').map((note, i) => <li key={`${i}-${note}`}>{note}</li>)}
                           </ul>
+                        )}
+                        {group.identityStatus === 'Approved' && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <p className="text-xs text-amber-800 flex-1 min-w-[200px]">
+                              Verified. If this was approved during sandbox testing, or their details have changed, run the check again.
+                            </p>
+                            <button
+                              onClick={() => resetIdentity(supplierId, group.name)}
+                              className="text-xs font-bold border border-amber-300 text-amber-800 px-3 py-1.5 rounded-lg hover:bg-amber-100"
+                            >
+                              Check again
+                            </button>
+                          </div>
+                        )}
+                        {group.identityStatus !== 'Approved' && group.identityStatus !== 'In Progress' && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <p className="text-xs text-amber-800 flex-1 min-w-[200px]">
+                              {activeTab === 'spaza'
+                                ? 'Ask the owner to tap Verify my identity in the app, or, if you have seen their original ID in person, run the check here.'
+                                : 'The supplier can click Verify my business in their profile, or you can run the CIPC and sanctions check here.'}
+                            </p>
+                            <button
+                              onClick={() => runIdentityCheck(supplierId, group.name)}
+                              className="text-xs font-bold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700"
+                            >
+                              Run Didit check
+                            </button>
+                          </div>
                         )}
                         {group.identityStatus !== 'Approved' && (
                           <div className="mt-3 flex flex-wrap items-center gap-2">

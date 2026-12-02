@@ -183,6 +183,57 @@ public class IdentityChecksController(
             body.Approve ? "Verified. Their documents can now be approved." : "Recorded as not passed; they have been told."));
     }
 
+    /// <summary>
+    /// Clears an earlier result so the check can be run again, e.g. an approval made on Didit's
+    /// sandbox (made-up data), or details that have changed since. The owner or supplier gets their
+    /// "Verify" button back and is asked to verify again; the old result is kept in the notes.
+    /// </summary>
+    [HttpPost("admin/{subjectType}/{id:guid}/reset")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> ResetForAdmin(string subjectType, Guid id, [FromBody] AdminDecisionBody body, CancellationToken ct)
+    {
+        var reason = body.Reason?.Trim() ?? "";
+        if (reason.Length < 5)
+            return BadRequest(ApiResponse.Fail("Explain why the check must be run again; it is kept with the verification record."));
+
+        IHasIdentityCheck? subject = subjectType.Equals("shop", StringComparison.OrdinalIgnoreCase)
+            ? await db.SpazaShops.FirstOrDefaultAsync(s => s.Id == id, ct)
+            : subjectType.Equals("supplier", StringComparison.OrdinalIgnoreCase)
+                ? await db.Suppliers.FirstOrDefaultAsync(s => s.Id == id, ct)
+                : null;
+        if (subject is null) return NotFound(ApiResponse.Fail("Not found."));
+        if (subject.IdentityCheckStatus == "In Progress" && subject.IdentityCheckUpdatedAt > DateTime.UtcNow - ServerCheckTimeout)
+            return Conflict(ApiResponse.Fail("A check is still running. Wait for its result first."));
+
+        var admin = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == UserId, ct);
+        var adminName = admin?.DisplayName ?? admin?.Email ?? "a SpazaSure admin";
+        var previous = subject.IdentityCheckStatus ?? "Not Started";
+        var entry = $"Check reset by {adminName} on {DateTime.UtcNow:d MMM yyyy} (was {previous}): {reason}";
+        var notes = string.IsNullOrWhiteSpace(subject.IdentityCheckNotes) ? entry : $"{entry}\n{subject.IdentityCheckNotes}";
+
+        // No session: a late result from an earlier Didit session finds nothing to update.
+        subject.IdentityCheckSessionId = null;
+        subject.IdentityCheckStatus = null;
+        subject.IdentityCheckNotes = notes.Length <= 2000 ? notes : notes[..2000];
+        subject.IdentityCheckUpdatedAt = DateTime.UtcNow;
+        db.AuthAuditLogs.Add(new AuthAuditLog { UserId = UserId, Event = $"identity_check_reset_by_admin:{previous}" });
+        await db.SaveChangesAsync(ct);
+
+        var isShop = subject is SpazaShop;
+        events.PublishNotification(
+            supplierId: subject.UserId.ToString(),
+            type: "compliance",
+            title: isShop ? "Please verify your identity again" : "Please verify your business again",
+            message: isShop
+                ? "SpazaSure needs to check your identity again. Open Compliance and tap Verify my identity."
+                : "SpazaSure needs to check your business again. Open Profile → Documents and click Verify my business.",
+            priority: "high",
+            referenceId: subject.UserId.ToString(),
+            routingKey: "compliance.flagged");
+
+        return Ok(ApiResponse<object>.Ok(Describe(subject, []), "Cleared. The check can now be run again."));
+    }
+
     [HttpPost("didit/webhook")]
     [AllowAnonymous]
     [RequestSizeLimit(1_048_576)]
