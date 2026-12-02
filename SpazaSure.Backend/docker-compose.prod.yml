@@ -251,6 +251,8 @@ services:
       # as the sign-up codes. PROD_SMS_DAILY_LIMIT caps the SMS sent per day across everyone.
       Sms__NotificationsEnabled:            ${PROD_SMS_NOTIFICATIONS_ENABLED:-false}
       Sms__DailyLimit:                      ${PROD_SMS_DAILY_LIMIT:-300}
+      # Secret in the STOP-reply callback URL Africa's Talking calls (see AFRICA-TALKING-OTP.md)
+      Sms__OptOutKey:                       ${PROD_SMS_OPT_OUT_KEY:-}
       AfricaTalking__Username:              ${PROD_AFRICASTALKING_USERNAME:-}
       AfricaTalking__ApiKey:                ${PROD_AFRICASTALKING_API_KEY:-}
       AfricaTalking__SenderId:              ${PROD_AFRICASTALKING_SENDER_ID:-}

@@ -1,0 +1,100 @@
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using SpazaSure.Infrastructure.Data;
+using SpazaSure.Infrastructure.Entities;
+using SpazaSure.NotificationService.Services;
+using SpazaSure.Tests.Helpers;
+using Xunit;
+
+namespace SpazaSure.Tests.Notifications;
+
+/// <summary>Announcement SMS only reach people who agreed to marketing, and STOP turns it off.</summary>
+public class SmsBroadcastTests
+{
+    private static User AddUser(SpazaSureDbContext db, string role, string phone, string status = "active")
+    {
+        var roleRow = db.Roles.Local.FirstOrDefault(r => r.Name == role) ?? db.Roles.FirstOrDefault(r => r.Name == role);
+        if (roleRow is null)
+        {
+            roleRow = new Role { Id = Guid.NewGuid(), Name = role, IsActive = true };
+            db.Roles.Add(roleRow);
+        }
+        var user = new User { Phone = phone, PasswordHash = "h", Status = status, RoleId = roleRow.Id };
+        db.Users.Add(user);
+        return user;
+    }
+
+    private static SpazaShop AddShop(SpazaSureDbContext db, string phone, bool? marketing, string status = "active", string userStatus = "active")
+    {
+        var owner = AddUser(db, "spaza_owner", phone, userStatus);
+        var details = marketing is null ? null : $$"""{"marketingOptIn":{{(marketing.Value ? "true" : "false")}},"interests":"stock"}""";
+        var shop = new SpazaShop { UserId = owner.Id, ShopName = "Shop " + phone, OwnerName = "Owner", Phone = phone, Address = "1 St", Status = status, RegistrationDetails = details };
+        db.SpazaShops.Add(shop);
+        return shop;
+    }
+
+    private static User AddCustomer(SpazaSureDbContext db, string phone, bool marketing)
+    {
+        var user = AddUser(db, "customer", phone);
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = user.Id, MarketingOptIn = marketing });
+        return user;
+    }
+
+    [Fact]
+    public async Task OnlyPeopleWhoAgreedToMarketing_AreTexted()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        AddShop(db, "0821110001", marketing: true);
+        AddShop(db, "0821110002", marketing: false);
+        AddShop(db, "0821110003", marketing: null);
+        AddShop(db, "0821110004", marketing: true, status: "suspended");
+        AddShop(db, "0821110005", marketing: true, userStatus: "deleted");
+        AddCustomer(db, "0831110001", marketing: true);
+        AddCustomer(db, "0831110002", marketing: false);
+        db.SaveChanges();
+
+        var both = await SmsBroadcast.RecipientsAsync(db, ["shops", "customers"]);
+        both.Select(r => r.Phone).Should().BeEquivalentTo(["+27821110001", "+27831110001"]);
+
+        (await SmsBroadcast.RecipientsAsync(db, ["shops"])).Should().ContainSingle().Which.Audience.Should().Be("shops");
+        (await SmsBroadcast.RecipientsAsync(db, ["customers"])).Should().ContainSingle().Which.Audience.Should().Be("customers");
+    }
+
+    [Fact]
+    public async Task APhoneOnTwoAccounts_GetsOneSms()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        AddShop(db, "0821110001", marketing: true);
+        AddCustomer(db, "082 111 0001", marketing: true);
+        db.SaveChanges();
+
+        (await SmsBroadcast.RecipientsAsync(db, ["shops", "customers"])).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Text_StartsWithSpazaSure_AndSaysHowToOptOut()
+    {
+        SmsBroadcast.Compose("Order your stock by Friday! Open the SpazaSure app to order.")
+            .Should().Be("SpazaSure: Order your stock by Friday! Open the SpazaSure app to order. Reply STOP to opt out.");
+        SmsBroadcast.Compose("SpazaSure: Order by Friday.")
+            .Should().Be("SpazaSure: Order by Friday. Reply STOP to opt out.");
+    }
+
+    [Fact]
+    public async Task Stop_TurnsMarketingOff_ForShopsAndCustomers()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var shop = AddShop(db, "0821110001", marketing: true);
+        var customer = AddCustomer(db, "0821110001", marketing: true);
+        AddShop(db, "0821110002", marketing: true);
+        db.SaveChanges();
+
+        (await SmsBroadcast.OptOutAsync(db, "+27821110001")).Should().Be(2);
+
+        SmsBroadcast.ShopAgreedToMarketing((await db.SpazaShops.SingleAsync(s => s.Id == shop.Id)).RegistrationDetails).Should().BeFalse();
+        (await db.SpazaShops.SingleAsync(s => s.Id == shop.Id)).RegistrationDetails.Should().Contain("\"interests\":\"stock\"");
+        (await db.CustomerProfiles.SingleAsync(p => p.UserId == customer.Id)).MarketingOptIn.Should().BeFalse();
+        db.AuthAuditLogs.Count(l => l.Event == "consent_marketing_withdrawn:sms_stop").Should().Be(2);
+        (await SmsBroadcast.RecipientsAsync(db, ["shops", "customers"])).Should().ContainSingle().Which.Phone.Should().Be("+27821110002");
+    }
+}

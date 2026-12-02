@@ -29,6 +29,7 @@ const AdminDeletionRequestsPage = lazy(() => import('./pages/admin/AdminDeletion
 const AdminFeedbackPage = lazy(() => import('./pages/admin/AdminFeedbackPage'));
 const AdminWaitlistPage = lazy(() => import('./pages/admin/AdminWaitlistPage'));
 const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage'));
+const AdminSmsPage = lazy(() => import('./pages/admin/AdminSmsPage'));
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
@@ -69,6 +70,7 @@ export default function AdminApp() {
           <Route path="feedback" element={<AdminFeedbackPage />} />
           <Route path="waitlist" element={<AdminWaitlistPage />} />
           <Route path="emails" element={<AdminEmailsPage />} />
+          <Route path="sms" element={<AdminSmsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />

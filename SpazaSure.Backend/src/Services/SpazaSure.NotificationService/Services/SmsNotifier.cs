@@ -96,7 +96,8 @@ public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILo
     private const string Gsm =
         "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 
-    private static string Plain(string text)
+    /// <summary>The text in plain GSM-7 characters on one line (curly quotes and dashes replaced, emoji dropped).</summary>
+    public static string Plain(string text)
     {
         var sb = new StringBuilder(text.Length);
         foreach (var c in text)

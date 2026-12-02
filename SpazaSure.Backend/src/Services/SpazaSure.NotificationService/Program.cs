@@ -43,6 +43,8 @@ builder.Services.AddSingleton<SpazaSure.NotificationService.Services.PushSender>
 builder.Services.AddHttpClient<SpazaSure.Infrastructure.Messaging.ISmsSender, SpazaSure.Infrastructure.Messaging.AfricaTalkingSmsSender>(
     c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsNotifier>();
+// Admin announcement SMS to people who agreed to marketing
+builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsBroadcast>();
 
 // Automated emails: waitlist confirmations, welcome, feature tips and reminders
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();

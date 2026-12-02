@@ -650,6 +650,34 @@ export const adminEmailApi = {
     api.post('/admin/email-sequences/test', { step, role }).then((r) => r.data as { message?: string }),
 };
 
+export interface SmsBroadcastRun {
+  startedAt: string;
+  startedBy: string;
+  text: string;
+  total: number;
+  sent: number;
+  failed: number;
+  running: boolean;
+}
+
+export interface SmsBroadcastPreview {
+  configured: boolean;
+  recipients: number;
+  byAudience: Record<string, number>;
+  text: string | null;
+  characters: number;
+  maxCharacters: number;
+  last: SmsBroadcastRun | null;
+}
+
+export const adminSmsApi = {
+  preview: (audiences: string[], message: string) =>
+    api.get('/admin/sms-broadcast', { params: { audiences: audiences.join(','), message } })
+      .then((r) => unwrap<SmsBroadcastPreview>(r)),
+  send: (audiences: string[], message: string) =>
+    api.post('/admin/sms-broadcast', { audiences, message }).then((r) => r.data as { message?: string }),
+};
+
 /** Saves data as a .json file in the browser. */
 export const downloadJson = (data: unknown, fileName: string) => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

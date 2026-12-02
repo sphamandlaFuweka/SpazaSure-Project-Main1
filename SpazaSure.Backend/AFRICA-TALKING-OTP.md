@@ -42,6 +42,23 @@ notifications are never texted. Each SMS is one message of at most 160 plain cha
 The counts are kept in memory, so restarting the notification service resets them for
 that day.
 
+## Announcements (admin console → SMS Announcements)
+
+Admins can text an announcement to shop owners, customers or both. It is direct marketing
+(POPIA s69), so it only goes to shop owners who ticked news and offers when registering
+and customers who agreed to marketing. Every SMS ends with "Reply STOP to opt out." and must
+fit in one SMS (160 characters).
+
+When someone replies STOP, Africa's Talking calls SpazaSure, which turns marketing off for
+every account with that number and records it. To set this up:
+
+1. Add a GitHub secret `PROD_SMS_OPT_OUT_KEY`: a long random value, letters and digits only.
+2. In the Africa's Talking dashboard, go to SMS → Callback URLs, and set **Bulk SMS Opt Out** to
+   `https://api.spazasure.co.za/api/sms/opt-out?key=<the same value>`.
+
+Opt-out replies need a sender ID or short code that accepts replies; ask Africa's Talking
+which one your account uses.
+
 ## Going live
 
 1. In the Africa's Talking dashboard, top up the live account and check the South
