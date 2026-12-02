@@ -1,14 +1,31 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
-namespace SpazaSure.AuthService.Services;
+namespace SpazaSure.Infrastructure.Messaging;
 
+/// <summary>Sends one SMS. Throws SmsDeliveryException when it isn't accepted.</summary>
+public interface ISmsSender
+{
+    Task SendAsync(string phone, string message, CancellationToken cancellationToken = default);
+}
+
+public sealed class SmsDeliveryException(string message, Exception? innerException = null)
+    : Exception(message, innerException);
+
+/// <summary>
+/// SMS through Africa's Talking (AfricaTalking:Username, :ApiKey, optional :SenderId). Used for
+/// sign-up codes (AuthService) and important updates to users without push (NotificationService).
+/// </summary>
 public class AfricaTalkingSmsSender(HttpClient httpClient, IConfiguration config) : ISmsSender
 {
     private const string MessagingEndpoint = "https://api.africastalking.com/version1/messaging";
     // An Africa's Talking sandbox app (username "sandbox") only answers on the sandbox host, and its
     // messages appear in the sandbox simulator instead of reaching a phone.
     private const string SandboxMessagingEndpoint = "https://api.sandbox.africastalking.com/version1/messaging";
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(config["AfricaTalking:Username"]) && !string.IsNullOrWhiteSpace(config["AfricaTalking:ApiKey"]);
 
     public async Task SendAsync(
         string phone, string message, CancellationToken cancellationToken = default)

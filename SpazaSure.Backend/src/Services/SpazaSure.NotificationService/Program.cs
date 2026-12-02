@@ -39,6 +39,11 @@ builder.Services.AddAuthorization();
 // Phone push notifications (Firebase Cloud Messaging)
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.PushSender>();
 
+// Important updates by SMS (Africa's Talking) to people without push; off until Sms:NotificationsEnabled
+builder.Services.AddHttpClient<SpazaSure.Infrastructure.Messaging.ISmsSender, SpazaSure.Infrastructure.Messaging.AfricaTalkingSmsSender>(
+    c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsNotifier>();
+
 // Automated emails: waitlist confirmations, welcome, feature tips and reminders
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.Configure<EmailSequenceOptions>(builder.Configuration.GetSection("EmailSequences"));

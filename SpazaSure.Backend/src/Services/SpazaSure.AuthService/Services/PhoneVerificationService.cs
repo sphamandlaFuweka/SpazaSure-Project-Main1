@@ -5,18 +5,11 @@ using Microsoft.EntityFrameworkCore;
 using SpazaSure.Infrastructure.Data;
 using SpazaSure.Infrastructure.Entities;
 using SpazaSure.Shared.Helpers;
+using SpazaSure.Infrastructure.Messaging;
 
 namespace SpazaSure.AuthService.Services;
 
 public sealed record PhoneVerificationSendResult(bool Success, string Message, int StatusCode);
-
-public interface ISmsSender
-{
-    Task SendAsync(string phone, string message, CancellationToken cancellationToken = default);
-}
-
-public sealed class SmsDeliveryException(string message, Exception? innerException = null)
-    : Exception(message, innerException);
 
 public class PhoneVerificationService(
     SpazaSureDbContext db,

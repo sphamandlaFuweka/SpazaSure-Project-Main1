@@ -49,14 +49,17 @@ public sealed class PushSender
 
     public bool Enabled => _messaging is not null;
 
-    /// <summary>Sends to every phone the user is signed in on, and forgets phones Firebase says are gone.</summary>
-    public async Task SendAsync(NotificationDbContext db, string userId, string title, string body,
+    /// <summary>
+    /// Sends to every phone the user is signed in on, and forgets phones Firebase says are gone.
+    /// Returns true when it reached at least one phone.
+    /// </summary>
+    public async Task<bool> SendAsync(NotificationDbContext db, string userId, string title, string body,
         string type, string? referenceId, bool highPriority, CancellationToken ct = default)
     {
-        if (_messaging is null) return;
+        if (_messaging is null) return false;
 
         var tokens = await db.DeviceTokens.Where(d => d.UserId == userId).Select(d => d.Token).ToListAsync(ct);
-        if (tokens.Count == 0) return;
+        if (tokens.Count == 0) return false;
 
         var message = new MulticastMessage
         {
@@ -87,7 +90,7 @@ public sealed class PushSender
         try
         {
             var result = await _messaging.SendEachForMulticastAsync(message, ct);
-            if (result.FailureCount == 0) return;
+            if (result.FailureCount == 0) return true;
 
             // Uninstalled apps and signed-out phones: stop sending to them
             var dead = new List<string>();
@@ -101,10 +104,12 @@ public sealed class PushSender
                 await db.DeviceTokens.Where(d => dead.Contains(d.Token)).ExecuteDeleteAsync(ct);
             _logger.LogWarning("Push to {UserId}: {Failed} of {Total} failed ({Removed} dead tokens removed).",
                 userId, result.FailureCount, tokens.Count, dead.Count);
+            return result.SuccessCount > 0;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Push to {UserId} failed.", userId);
+            return false;
         }
     }
 }

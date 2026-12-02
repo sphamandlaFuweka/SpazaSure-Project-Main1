@@ -27,6 +27,21 @@ and a long enough hash key. To stop that taking sign-in down, the deploy fails b
 touching the server if `PROD_PHONE_VERIFICATION_ENABLED` is `true` and any of them is
 missing.
 
+## Important updates by SMS
+
+The same account also texts important updates to people a phone push can't reach (the app
+isn't installed, or notifications are off): order placed, dispatched or delivered, payout
+paid or failed, a document rejected, and an account verified. Chat, group-buy and other
+notifications are never texted. Each SMS is one message of at most 160 plain characters.
+
+| Secret | Value |
+| --- | --- |
+| `PROD_SMS_NOTIFICATIONS_ENABLED` | `true` to send them. Off when unset. |
+| `PROD_SMS_DAILY_LIMIT` | Optional. Most SMS per day across everyone. Defaults to `300`. Each person also gets at most 5 a day. |
+
+The counts are kept in memory, so restarting the notification service resets them for
+that day.
+
 ## Going live
 
 1. In the Africa's Talking dashboard, top up the live account and check the South

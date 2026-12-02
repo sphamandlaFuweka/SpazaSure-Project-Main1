@@ -246,6 +246,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT:               Production
       ASPNETCORE_URLS:                      http://+:5184
+      # Important updates (orders, payouts, rejected documents, verification) by SMS to people
+      # without push. Off until PROD_SMS_NOTIFICATIONS_ENABLED is "true"; same Africa's Talking account
+      # as the sign-up codes. PROD_SMS_DAILY_LIMIT caps the SMS sent per day across everyone.
+      Sms__NotificationsEnabled:            ${PROD_SMS_NOTIFICATIONS_ENABLED:-false}
+      Sms__DailyLimit:                      ${PROD_SMS_DAILY_LIMIT:-300}
+      AfricaTalking__Username:              ${PROD_AFRICASTALKING_USERNAME:-}
+      AfricaTalking__ApiKey:                ${PROD_AFRICASTALKING_API_KEY:-}
+      AfricaTalking__SenderId:              ${PROD_AFRICASTALKING_SENDER_ID:-}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=spazasure;Username=spazasure_prod_user;Password=${PROD_DB_PASSWORD};SSL Mode=Disable"
       RabbitMQ__Host:                       rabbitmq
       RabbitMQ__Username:                   spazasure

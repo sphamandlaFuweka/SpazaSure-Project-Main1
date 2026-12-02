@@ -19,6 +19,7 @@ public class RabbitMqConsumer : BackgroundService
     private readonly ILogger<RabbitMqConsumer> _logger;
     private readonly IConfiguration _config;
     private readonly PushSender _push;
+    private readonly SmsNotifier _sms;
     private IConnection? _connection;
     private IModel? _channel;
 
@@ -30,9 +31,11 @@ public class RabbitMqConsumer : BackgroundService
         IServiceScopeFactory scopeFactory,
         ILogger<RabbitMqConsumer> logger,
         IConfiguration config,
-        PushSender push)
+        PushSender push,
+        SmsNotifier sms)
     {
         _push = push;
+        _sms = sms;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _config = config;
@@ -142,18 +145,32 @@ public class RabbitMqConsumer : BackgroundService
 
             // Phone notification (works while the app is closed). Already acked, so a failure
             // here never stores the notification twice.
+            var pushed = false;
             if (_push.Enabled)
             {
                 try
                 {
                     using var pushScope = _scopeFactory.CreateScope();
                     var pushDb = pushScope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-                    await _push.SendAsync(pushDb, evt.SupplierId, notification.Title, notification.Message,
+                    pushed = await _push.SendAsync(pushDb, evt.SupplierId, notification.Title, notification.Message,
                         notification.Type, notification.ReferenceId, notification.Priority == "high");
                 }
                 catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "Phone push failed for {UserId}", evt.SupplierId);
+                }
+            }
+
+            // Important updates go by SMS to people the push couldn't reach (no app, or notifications off)
+            if (!pushed && SmsNotifier.Qualifies(args.RoutingKey) && _sms.Enabled)
+            {
+                try
+                {
+                    await _sms.SendAsync(args.RoutingKey, evt.SupplierId, notification.Title, notification.Message);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "SMS failed for {UserId}", evt.SupplierId);
                 }
             }
 

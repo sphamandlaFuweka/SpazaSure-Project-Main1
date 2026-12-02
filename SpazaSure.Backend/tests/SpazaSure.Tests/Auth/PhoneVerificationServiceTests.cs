@@ -9,6 +9,7 @@ using SpazaSure.AuthService.Services;
 using SpazaSure.Infrastructure.Entities;
 using SpazaSure.Tests.Helpers;
 using Xunit;
+using SpazaSure.Infrastructure.Messaging;
 
 namespace SpazaSure.Tests.Auth;
 
