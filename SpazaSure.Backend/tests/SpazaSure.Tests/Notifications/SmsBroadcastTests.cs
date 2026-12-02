@@ -97,4 +97,22 @@ public class SmsBroadcastTests
         db.AuthAuditLogs.Count(l => l.Event == "consent_marketing_withdrawn:sms_stop").Should().Be(2);
         (await SmsBroadcast.RecipientsAsync(db, ["shops", "customers"])).Should().ContainSingle().Which.Phone.Should().Be("+27821110002");
     }
+
+    [Fact]
+    public void ChangingTheChoiceInSettings_IsRecordedAsConsentOrWithdrawal()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var shop = AddShop(db, "0821110001", marketing: null);
+        db.SaveChanges();
+
+        MarketingConsent.SetShop(db, shop, true, "app_settings");
+        MarketingConsent.ShopAgreed(shop.RegistrationDetails).Should().BeTrue();
+        MarketingConsent.SetShop(db, shop, true, "app_settings");   // no change, nothing recorded
+        MarketingConsent.SetShop(db, shop, false, "app_settings");
+        db.SaveChanges();
+
+        MarketingConsent.ShopAgreed(shop.RegistrationDetails).Should().BeFalse();
+        db.AuthAuditLogs.Where(l => l.UserId == shop.UserId).Select(l => l.Event).ToList()
+            .Should().HaveCount(2).And.Contain(e => e.StartsWith("consent_marketing:")).And.Contain("consent_marketing_withdrawn:app_settings");
+    }
 }

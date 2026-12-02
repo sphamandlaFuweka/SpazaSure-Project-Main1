@@ -133,7 +133,8 @@ public class CustomerProfileController(SpazaSureDbContext db, SpazaSure.Shared.S
             profile.NotificationPreferences = JsonSerializer.Serialize(
                 req.NotificationPreferences);
         if (req.MarketingOptIn.HasValue)
-            profile.MarketingOptIn = req.MarketingOptIn.Value;
+            MarketingConsent.SetCustomer(db, profile, req.MarketingOptIn.Value, "app_settings",
+                HttpContext?.Connection.RemoteIpAddress?.ToString());
 
         await db.SaveChangesAsync();
         return Ok(ApiResponse.Ok("Profile updated."));

@@ -19,6 +19,30 @@ public class ShopProfileController(SpazaSureDbContext db, IFileStorageService st
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    public record MarketingRequest(bool MarketingOptIn);
+
+    /// <summary>Whether the owner agreed to news and offers by SMS.</summary>
+    [HttpGet("marketing")]
+    public async Task<IActionResult> GetMarketing()
+    {
+        var details = await db.SpazaShops.AsNoTracking().Where(s => s.UserId == UserId)
+            .Select(s => new { s.RegistrationDetails }).FirstOrDefaultAsync();
+        if (details is null) return NotFound(ApiResponse.Fail("Shop profile not found."));
+        return Ok(ApiResponse<object>.Ok(new { marketingOptIn = MarketingConsent.ShopAgreed(details.RegistrationDetails) }));
+    }
+
+    /// <summary>Turns news and offers by SMS on or off. The change is recorded as consent or its withdrawal.</summary>
+    [HttpPut("marketing")]
+    public async Task<IActionResult> SetMarketing([FromBody] MarketingRequest req)
+    {
+        var shop = await db.SpazaShops.FirstOrDefaultAsync(s => s.UserId == UserId);
+        if (shop is null) return NotFound(ApiResponse.Fail("Shop profile not found."));
+        MarketingConsent.SetShop(db, shop, req.MarketingOptIn, "app_settings", HttpContext?.Connection.RemoteIpAddress?.ToString());
+        await db.SaveChangesAsync();
+        return Ok(ApiResponse<object>.Ok(new { marketingOptIn = req.MarketingOptIn },
+            req.MarketingOptIn ? "You'll get SpazaSure news and offers by SMS." : "You won't get news and offers by SMS."));
+    }
+
     /// <summary>
     /// Get the logged-in spaza owner's profile
     /// </summary>

@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.Infrastructure.Data;
 using SpazaSure.Infrastructure.Entities;
@@ -78,19 +76,8 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
         return found.DistinctBy(r => r.Phone).ToList();
     }
 
-    /// <summary>The shop owner ticked "send me news and offers" when registering.</summary>
-    public static bool ShopAgreedToMarketing(string? registrationDetails)
-    {
-        if (string.IsNullOrWhiteSpace(registrationDetails)) return false;
-        try
-        {
-            using var json = JsonDocument.Parse(registrationDetails);
-            return json.RootElement.ValueKind == JsonValueKind.Object
-                && json.RootElement.TryGetProperty("marketingOptIn", out var v)
-                && v.ValueKind == JsonValueKind.True;
-        }
-        catch (JsonException) { return false; }
-    }
+    /// <summary>The shop owner agreed to news and offers.</summary>
+    public static bool ShopAgreedToMarketing(string? registrationDetails) => MarketingConsent.ShopAgreed(registrationDetails);
 
     /// <summary>Starts sending in the background. Returns null with a reason when it can't start.</summary>
     public async Task<(int? Queued, string? Error)> StartAsync(IReadOnlyList<string> audiences, string message, string startedBy, CancellationToken ct)
@@ -153,8 +140,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
 
         foreach (var profile in await db.CustomerProfiles.Where(p => p.MarketingOptIn && users.Contains(p.UserId)).ToListAsync(ct))
         {
-            profile.MarketingOptIn = false;
-            Withdrawn(db, profile.UserId);
+            MarketingConsent.SetCustomer(db, profile, false, "sms_stop");
             changed++;
         }
 
@@ -163,17 +149,11 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
             .Where(s => ShopAgreedToMarketing(s.RegistrationDetails));
         foreach (var shop in shops)
         {
-            var details = JsonNode.Parse(shop.RegistrationDetails!)!.AsObject();
-            details["marketingOptIn"] = false;
-            shop.RegistrationDetails = details.ToJsonString();
-            Withdrawn(db, shop.UserId);
+            MarketingConsent.SetShop(db, shop, false, "sms_stop");
             changed++;
         }
 
         await db.SaveChangesAsync(ct);
         return changed;
-
-        static void Withdrawn(SpazaSureDbContext db, Guid userId) =>
-            db.AuthAuditLogs.Add(new AuthAuditLog { UserId = userId, Event = $"consent_{Consents.Marketing}_withdrawn:sms_stop" });
     }
 }
