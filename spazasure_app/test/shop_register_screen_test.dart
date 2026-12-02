@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:spazasure_app/providers/auth_provider.dart';
 import 'package:spazasure_app/features/auth/screens/register_screen.dart';
 
 import 'helpers/fake_auth_provider.dart';
