@@ -115,7 +115,7 @@ const docLabels: Record<string, string> = {
 /** Documents each kind of account needs (shops: same list as the SpazaSure Verified sticker). */
 const requiredDocsFor: Record<DocTab, string[]> = {
   supplier: ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'],
-  spaza: ['business_permit', 'health_certificate', 'proof_of_address'],
+  spaza: ['business_permit', 'health_certificate'],
 };
 
 const docIcons: Record<string, LucideIcon> = {

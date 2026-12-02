@@ -30,7 +30,6 @@ public class ShopVerificationTests
     [
         new() { DocType = "business_permit", Status = "approved", ExpiryDate = expiry },
         new() { DocType = "health_certificate", Status = "approved" },
-        new() { DocType = "proof_of_address", Status = "approved" },
     ];
 
     private static SpazaShop Shop(string status = "verified", string? identityCheck = ShopVerification.IdentityApproved) =>
@@ -72,7 +71,7 @@ public class ShopVerificationTests
         var result = ShopVerification.Evaluate(Shop(), docs, Today);
 
         result.Verified.Should().BeFalse();
-        result.Outstanding.Should().BeEquivalentTo(["Business permit (waiting for review)", "Health certificate", "Proof of address"]);
+        result.Outstanding.Should().BeEquivalentTo(["Business permit (waiting for review)", "Health certificate"]);
     }
 
     [Theory]

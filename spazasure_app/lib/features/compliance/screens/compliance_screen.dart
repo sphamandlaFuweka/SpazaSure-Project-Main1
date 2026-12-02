@@ -40,7 +40,7 @@ class _ComplianceScreenState extends State<ComplianceScreen>
       Icons.location_on_outlined,
       'Municipality or bank',
       'https://www.gov.za',
-      true,
+      false,
     ),
     'lease_agreement': _DocMeta(
       'Lease Agreement',

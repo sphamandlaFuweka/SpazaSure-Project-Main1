@@ -204,8 +204,8 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'A SpazaSure Verified shop has had its business permit, health certificate, proof of address '
-            'and owner ID checked by SpazaSure. Make sure the shop name matches the shop you are in.',
+            'A SpazaSure Verified shop has had its business permit, health certificate and '
+            'owner ID checked by SpazaSure. Make sure the shop name matches the shop you are in.',
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textSecondary,
             ),
