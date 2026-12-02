@@ -46,6 +46,26 @@ public class PhoneVerificationServiceTests
     }
 
     [Fact]
+    public async Task AfricaTalking_sandbox_username_uses_the_sandbox_host()
+    {
+        var handler = new StubHttpMessageHandler((request, _) =>
+        {
+            Assert.Equal("https://api.sandbox.africastalking.com/version1/messaging", request.RequestUri?.ToString());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"SMSMessageData":{"Recipients":[{"statusCode":101}]}}""", Encoding.UTF8, "application/json")
+            });
+        });
+        var config = ConfigHelper.Build(new Dictionary<string, string?>
+        {
+            ["AfricaTalking:Username"] = "sandbox",
+            ["AfricaTalking:ApiKey"] = "test-api-key"
+        });
+
+        await new AfricaTalkingSmsSender(new HttpClient(handler), config).SendAsync("+27820000001", "code");
+    }
+
+    [Fact]
     public async Task AfricaTalking_sender_rejects_unsuccessful_recipient_status()
     {
         var handler = new StubHttpMessageHandler((_, _) =>

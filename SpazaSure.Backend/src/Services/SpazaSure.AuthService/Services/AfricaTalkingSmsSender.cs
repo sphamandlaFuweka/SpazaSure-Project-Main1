@@ -6,11 +6,15 @@ namespace SpazaSure.AuthService.Services;
 public class AfricaTalkingSmsSender(HttpClient httpClient, IConfiguration config) : ISmsSender
 {
     private const string MessagingEndpoint = "https://api.africastalking.com/version1/messaging";
+    // An Africa's Talking sandbox app (username "sandbox") only answers on the sandbox host, and its
+    // messages appear in the sandbox simulator instead of reaching a phone.
+    private const string SandboxMessagingEndpoint = "https://api.sandbox.africastalking.com/version1/messaging";
 
     public async Task SendAsync(
         string phone, string message, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, MessagingEndpoint);
+        var sandbox = string.Equals(config["AfricaTalking:Username"], "sandbox", StringComparison.OrdinalIgnoreCase);
+        using var request = new HttpRequestMessage(HttpMethod.Post, sandbox ? SandboxMessagingEndpoint : MessagingEndpoint);
         request.Headers.Add("apiKey", config["AfricaTalking:ApiKey"]);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 

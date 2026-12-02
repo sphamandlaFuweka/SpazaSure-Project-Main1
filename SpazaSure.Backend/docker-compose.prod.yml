@@ -118,6 +118,14 @@ services:
       Email__FromAddress:                   ${PROD_EMAIL_FROM:-}
       Email__FromName:                      SpazaSure
       Email__PortalUrl:                     ${PROD_SUPPLIER_PORTAL_URL:-https://portal.spazasure.co.za}
+      # SMS sign-up codes through Africa's Talking (see AFRICA-TALKING-OTP.md). Off until
+      # PROD_PHONE_VERIFICATION_ENABLED is "true"; the service refuses to start if it is on
+      # without the username, API key and a hash key of at least 32 characters.
+      PhoneVerification__Enabled:           ${PROD_PHONE_VERIFICATION_ENABLED:-false}
+      PhoneVerification__HashKey:           ${PROD_PHONE_VERIFICATION_HASH_KEY:-}
+      AfricaTalking__Username:              ${PROD_AFRICASTALKING_USERNAME:-}
+      AfricaTalking__ApiKey:                ${PROD_AFRICASTALKING_API_KEY:-}
+      AfricaTalking__SenderId:              ${PROD_AFRICASTALKING_SENDER_ID:-}
     depends_on:
       postgres:
         condition: service_healthy
