@@ -95,6 +95,7 @@ public class DocumentReader(IConfiguration config, ILogger<DocumentReader> logge
             if (response.StopReason == "refusal") return (null, "The document could not be read automatically.");
             var json = string.Concat(response.Content.Select(b => b.TryPickText(out var t) ? t.Text : null).Where(t => t is not null));
             var reading = JsonSerializer.Deserialize<DocumentReading>(json, JsonOptions);
+            if (reading is not null) reading.ReadBy = "claude";
             return reading is null ? (null, "The document could not be read automatically.") : (reading, null);
         }
         catch (AnthropicApiException ex)

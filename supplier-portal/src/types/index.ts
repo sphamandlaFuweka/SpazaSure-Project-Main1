@@ -361,7 +361,7 @@ export interface SupplierProfile {
 
 export interface ComplianceDoc {
   id: string;
-  docType: 'cipc_certificate' | 'tax_clearance' | 'bee_certificate' | 'product_license';
+  docType: 'cipc_certificate' | 'sars_registration' | 'tax_clearance' | 'bee_certificate' | 'product_license' | 'proof_of_address';
   docUrl: string;
   status: 'pending' | 'approved' | 'rejected';
   expiryDate?: string;

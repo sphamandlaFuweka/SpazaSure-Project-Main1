@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:spazasure_app/features/auth/screens/register_screen.dart';
-import 'package:spazasure_app/providers/auth_provider.dart';
+
+import 'helpers/fake_auth_provider.dart';
 
 void main() {
-  Widget buildScreen() => ChangeNotifierProvider(
-    create: (_) => AuthProvider(),
+  Widget buildScreen() => ChangeNotifierProvider<AuthProvider>(
+    create: (_) => FakeAuthProvider(),
     child: const MaterialApp(home: RegisterScreen()),
   );
 

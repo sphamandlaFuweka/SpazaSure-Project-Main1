@@ -442,7 +442,7 @@ export default function AdminSuppliersPage() {
                         <td className="px-4 py-3.5 text-right font-bold text-emerald-700 tabular-nums">R{(s.totalRevenue ?? 0).toLocaleString()}</td>
                         <td className="px-4 py-3.5 text-center">
                           {(() => {
-                            const required = ['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'];
+                            const required = ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'];
                             const docs = s.documents ?? [];
                             const submitted = docs.length;
                             const approved = docs.filter((d) => d.status === 'approved').length;
@@ -635,7 +635,7 @@ export default function AdminSuppliersPage() {
                         <td className="px-4 py-3.5 text-right font-bold text-emerald-700 tabular-nums">R{(o.totalSpent ?? 0).toLocaleString()}</td>
                         <td className="px-4 py-3.5 text-center">
                           {(() => {
-                            const required = ['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'];
+                            const required = ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'];
                             const docs = o.documents ?? [];
                             const submitted = docs.length;
                             const approved = docs.filter((d) => d.status === 'approved').length;
@@ -819,15 +819,17 @@ export default function AdminSuppliersPage() {
                 {selectedSupplier.documents && selectedSupplier.documents.length > 0 && (
                   <div>
                     <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
-                      <FileText size={14} className="text-gray-400" /> Documents ({selectedSupplier.documents.length}/4 submitted)
+                      <FileText size={14} className="text-gray-400" /> Documents ({selectedSupplier.documents.length}/6 submitted)
                     </h3>
                     <div className="space-y-2">
                       {selectedSupplier.documents.map((doc, i) => {
                         const docLabels: Record<string, string> = {
                           cipc_certificate: 'CIPC Certificate',
+                          sars_registration: 'SARS Registration',
                           tax_clearance: 'Tax Clearance Certificate',
                           bee_certificate: 'BEE Certificate',
                           product_license: 'Product License',
+                          proof_of_address: 'Proof of Address',
                         };
                         const resolvedUrl = resolveUploadUrl(doc.docUrl);
                         return (
@@ -1005,6 +1007,7 @@ export default function AdminSuppliersPage() {
                       {selectedSpaza.documents.map((doc, i) => {
                         const docLabels: Record<string, string> = {
                           cipc_certificate: 'CIPC Certificate',
+                          sars_registration: 'SARS Registration',
                           tax_clearance: 'Tax Clearance Certificate',
                           bee_certificate: 'BEE Certificate',
                           product_license: 'Product License',

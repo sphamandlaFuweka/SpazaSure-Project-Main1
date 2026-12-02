@@ -61,6 +61,8 @@ builder.Services.AddSingleton<SpazaSure.Shared.Helpers.IUnhandledErrorAlerts, Sp
 // Uploaded compliance documents are read and checked against the profile (off without an Anthropic key)
 builder.Services.AddSingleton<SpazaSure.Infrastructure.Data.DocumentReader>();
 builder.Services.AddScoped<SpazaSure.Infrastructure.Data.DocumentChecks>();
+// Proof of address is read by Didit when Didit:ApiKey is set; otherwise by DocumentReader
+builder.Services.AddHttpClient<SpazaSure.Infrastructure.Data.DiditPoaReader>(c => c.Timeout = TimeSpan.FromSeconds(60));
 
 var jwtSecret = SpazaSure.Shared.Helpers.JwtSecret.Require(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

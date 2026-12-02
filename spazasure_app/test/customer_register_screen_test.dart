@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:spazasure_app/features/auth/screens/customer_register_screen.dart';
-import 'package:spazasure_app/providers/auth_provider.dart';
+
+import 'helpers/fake_auth_provider.dart';
 
 void main() {
   testWidgets(
@@ -14,8 +15,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(),
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => FakeAuthProvider(),
           child: const MaterialApp(home: CustomerRegisterScreen()),
         ),
       );
@@ -25,7 +26,7 @@ void main() {
       expect(find.text('Mobile number *'), findsOneWidget);
       expect(find.text('Confirm password *'), findsOneWidget);
       expect(
-        find.textContaining('SMS verification codes are not required.'),
+        find.text('Use your mobile number and password to sign in.'),
         findsOneWidget,
       );
 

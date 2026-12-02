@@ -74,9 +74,11 @@ const PIPELINE_META = [
 
 const DOC_META: { docType: string; label: string }[] = [
   { docType: 'cipc_certificate', label: 'CIPC Certificate' },
+  { docType: 'sars_registration', label: 'SARS Registration' },
   { docType: 'tax_clearance',    label: 'Tax Clearance' },
   { docType: 'bee_certificate',  label: 'BEE Certificate' },
   { docType: 'product_license',  label: 'Product License' },
+  { docType: 'proof_of_address', label: 'Proof of Address' },
 ];
 
 export default function DashboardPage() {

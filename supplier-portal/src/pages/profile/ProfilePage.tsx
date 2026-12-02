@@ -18,16 +18,20 @@ import { differenceInDays, parseISO, format } from 'date-fns';
 
 const docLabels: Record<string, string> = {
   cipc_certificate: 'CIPC Certificate',
+  sars_registration: 'SARS Registration',
   tax_clearance:    'Tax Clearance Certificate',
   bee_certificate:  'BEE Certificate',
   product_license:  'Product License',
+  proof_of_address: 'Proof of Address',
 };
 
 const docDescriptions: Record<string, string> = {
   cipc_certificate: 'Company registration from CIPC',
+  sars_registration: 'SARS income tax or VAT registration notice',
   tax_clearance:    'Valid tax clearance from SARS',
   bee_certificate:  'Black Economic Empowerment certificate',
   product_license:  'Product manufacturing/distribution license',
+  proof_of_address: 'Utility bill, rates account or bank statement for the business address, less than 3 months old',
 };
 
 const tierFeatures: Record<string, { price: string; features: string[]; commission: string; color: string }> = {
@@ -496,7 +500,7 @@ export default function ProfilePage() {
 
           {/* Success banner when all docs are approved */}
           {(() => {
-            const allDocs = ['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'] as const;
+            const allDocs = ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'] as const;
             const allApproved = allDocs.every((dt) => profile.documents.find((d) => d.docType === dt)?.status === 'approved');
             const hasPending = allDocs.some((dt) => profile.documents.find((d) => d.docType === dt)?.status === 'pending');
             const hasRejected = allDocs.some((dt) => profile.documents.find((d) => d.docType === dt)?.status === 'rejected');
@@ -558,7 +562,7 @@ export default function ProfilePage() {
           })()}
 
           <div className="space-y-3">
-            {(['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'] as const).map((docType) => {
+            {(['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'] as const).map((docType) => {
               const doc = profile.documents.find((d) => d.docType === docType);
               const expiry = doc?.expiryDate ? getExpiryInfo(doc.expiryDate) : null;
               return (

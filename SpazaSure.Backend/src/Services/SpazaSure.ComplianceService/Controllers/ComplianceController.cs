@@ -238,6 +238,8 @@ public class ComplianceController(SpazaSureDbContext db, EventPublisher events) 
         "id_document" => "ID Document",
         "cipc_certificate" => "CIPC Certificate",
         "tax_clearance" => "Tax Clearance",
+        "sars_registration" => "SARS Registration",
+        "proof_of_address" => "Proof of Address",
         "bee_certificate" => "BEE Certificate",
         "product_license" => "Product License",
         _ => docType.Replace('_', ' ')

@@ -18,6 +18,7 @@ public static class ShopVerification
     [
         ("Business permit", ["business_permit"]),
         ("Health certificate", ["health_certificate", "health_cert"]),
+        ("Proof of address", ["proof_of_address"]),
     ];
 
     /// <summary>Didit's status for a passed check.</summary>
@@ -92,7 +93,7 @@ public static class ShopVerification
         }
 
         return outstanding.Count == 0
-            ? new Result(true, "This shop is SpazaSure Verified: its business permit, health certificate and owner identity have been checked.", outstanding, validUntil)
+            ? new Result(true, "This shop is SpazaSure Verified: its business permit, health certificate, proof of address and owner identity have been checked.", outstanding, validUntil)
             : new Result(false, "This shop is registered with SpazaSure but is not verified right now.", outstanding, null);
     }
 }

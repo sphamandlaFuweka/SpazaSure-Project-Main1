@@ -115,7 +115,7 @@ export default function VerifyShopPage() {
 
         <p className="text-xs text-ink-3 text-center leading-relaxed px-2">
           Only trust results on <strong>portal.spazasure.co.za</strong>. Make sure the shop name above matches the shop you are in.
-          A verified shop has had its business permit, health certificate and owner ID checked by SpazaSure.
+          A verified shop has had its business permit, health certificate, proof of address and owner ID checked by SpazaSure.
         </p>
       </div>
     </div>

@@ -225,4 +225,128 @@ public class DocumentCheckTests
         var compliance = new ComplianceController(db, new EventPublisher("__nonexistent__", "x", "x"));
         (await compliance.Approve(doc.Id)).Should().BeOfType<OkObjectResult>();
     }
+
+    // ── SARS registration ──────────────────────────────────────────────────
+
+    private static DocumentProfile Supplier(string doc, string? vat = null) =>
+        new(doc, doc, ["Sipho Dlamini"], ["Bulk Foods (Pty) Ltd"], Address: "12 Long St, Durban", VatNumber: vat);
+
+    private static DocumentReading Sars(string? tax) => new()
+    {
+        Readable = true, MatchesRequestedType = true, BusinessName = "BULK FOODS (PTY) LTD", TaxNumber = tax,
+    };
+
+    [Fact]
+    public void SarsRegistration_MatchingVat_Passes()
+    {
+        var v = DocumentRules.Evaluate(Sars("4123 456 789"), Supplier("sars_registration", "4123456789"), Today, null);
+        v.Status.Should().Be("passed");
+        v.DocumentNumber.Should().Be("4123456789");
+    }
+
+    [Fact]
+    public void SarsRegistration_OtherVatNumber_Fails() =>
+        DocumentRules.Evaluate(Sars("4999999999"), Supplier("sars_registration", "4123456789"), Today, null)
+            .Status.Should().Be("failed");
+
+    [Fact]
+    public void SarsRegistration_IncomeTaxNumber_PassesWithoutAVatToCompare() =>
+        DocumentRules.Evaluate(Sars("9012345678"), Supplier("sars_registration", "4123456789"), Today, null)
+            .Status.Should().Be("passed");
+
+    [Fact]
+    public void SarsRegistration_NotTenDigits_Fails() =>
+        DocumentRules.Evaluate(Sars("12345"), Supplier("sars_registration"), Today, null).Status.Should().Be("failed");
+
+    [Fact]
+    public void SarsRegistration_UsedByAnotherSupplier_Fails() =>
+        DocumentRules.Evaluate(Sars("9012345678"), Supplier("sars_registration"), Today, "supplier Mega Cash").Status.Should().Be("failed");
+
+    // ── Proof of address ───────────────────────────────────────────────────
+
+    private static DocumentReading Poa(string issued, string address = "12 Long Street, Durban, 4001") => new()
+    {
+        Readable = true, MatchesRequestedType = true, HolderName = "S Dlamini", Address = address, IssueDate = issued,
+    };
+
+    [Fact]
+    public void ProofOfAddress_RecentAndMatching_Passes() =>
+        DocumentRules.Evaluate(Poa("2026-09-30"), Supplier("proof_of_address"), Today, null).Status.Should().Be("passed");
+
+    [Fact]
+    public void ProofOfAddress_OlderThanThreeMonths_IsRejected()
+    {
+        var v = DocumentRules.Evaluate(Poa("2026-06-01"), Supplier("proof_of_address"), Today, null);
+        v.Status.Should().Be("failed");
+        v.Expired.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ProofOfAddress_OtherAddress_IsAWarning() =>
+        DocumentRules.Evaluate(Poa("2026-09-30", "4 Church St, Pretoria"), Supplier("proof_of_address"), Today, null)
+            .Status.Should().Be("warning");
+
+    [Fact]
+    public void DiditPoaAnswer_MapsToAReading()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            {"status":"Declined","document_type":"UTILITY_BILL","document_subtype":"ELECTRICITY_BILL","issuer":"eThekwini Municipality",
+             "issue_date":"2026-09-30","expiration_date":null,"poa_address":"12 Long St","poa_formatted_address":"12 Long Street, Durban, 4001",
+             "name_on_document":"S Dlamini",
+             "warnings":[
+               {"risk":"SUSPECTED_DOCUMENT_MANIPULATION","log_type":"error","short_description":"Text was edited after the PDF was signed"},
+               {"risk":"ADDRESS_MISMATCH_WITH_PROVIDED","log_type":"error","short_description":"Address differs"},
+               {"risk":"POA_ISSUER_NOT_IDENTIFIED","log_type":"error","short_description":"Issuer not identified"},
+               {"risk":"SOMETHING_MINOR","log_type":"information","short_description":"fyi"}]}
+            """);
+        var r = DiditPoaReader.Map(json.RootElement);
+
+        r.ReadBy.Should().Be("didit");
+        r.MatchesRequestedType.Should().BeTrue();
+        r.DocumentKind.Should().Be("Electricity bill");
+        r.Address.Should().Be("12 Long Street, Durban, 4001");
+        r.IssueDate.Should().Be("2026-09-30");
+        r.TamperingSigns.Should().ContainSingle().Which.Should().Contain("edited");
+        r.ProviderWarnings.Should().Equal("Issuer not identified"); // address is compared by DocumentRules, info is dropped
+    }
+
+    [Fact]
+    public void DiditPoaAnswer_UnknownDocument_IsTheWrongType()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"status":"Declined","document_type":"UNKNOWN","warnings":[]}""");
+        DiditPoaReader.Map(json.RootElement).MatchesRequestedType.Should().BeFalse();
+    }
+
+    private sealed class FakePoa(DocumentReading reading)
+        : DiditPoaReader(new HttpClient(), new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Didit:ApiKey"] = "k" }).Build(), NullLogger<DiditPoaReader>.Instance)
+    {
+        public string? ExpectedAddress { get; private set; }
+        public override Task<(DocumentReading? Reading, string? Unavailable)> ReadAsync(
+            byte[] file, string fileName, string? expectedAddress, string? vendorData, CancellationToken ct = default)
+        {
+            ExpectedAddress = expectedAddress;
+            return Task.FromResult(((DocumentReading?)reading, (string?)null));
+        }
+    }
+
+    [Fact]
+    public async Task ShopProofOfAddress_IsReadByDidit()
+    {
+        var (db, _, doc) = Shop(null);
+        doc.DocType = "proof_of_address";
+        db.SaveChanges();
+        var poa = new FakePoa(new DocumentReading
+        {
+            Readable = true, MatchesRequestedType = true, HolderName = "Thandiwe Nkosi", Address = "1 Main Rd", IssueDate = DateTime.UtcNow.AddDays(-10).ToString("yyyy-MM-dd"), ReadBy = "didit",
+        });
+        // The Claude reader is off: Didit alone must be enough
+        var checks = new DocumentChecks(db, new FakeReader(null), new EventPublisher("__nonexistent__", "x", "x"),
+            NullLogger<DocumentChecks>.Instance, poa);
+
+        await checks.CheckShopDocumentAsync(doc.Id, [1], "bill.pdf");
+
+        poa.ExpectedAddress.Should().Be("1 Main Rd");
+        doc.CheckStatus.Should().Be("passed");
+    }
 }

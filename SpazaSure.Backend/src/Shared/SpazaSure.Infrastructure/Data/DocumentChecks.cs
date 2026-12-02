@@ -17,7 +17,8 @@ namespace SpazaSure.Infrastructure.Data;
 ///  - anything that couldn't be confirmed is a warning for the admin.
 /// Runs after the upload has been saved (see Queue), from the file that was uploaded.
 /// </summary>
-public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventPublisher events, ILogger<DocumentChecks> logger)
+public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventPublisher events, ILogger<DocumentChecks> logger,
+    DiditPoaReader? poaReader = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -47,7 +48,7 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
             IdNumber: shop.OwnerIdNumber,
             Address: string.Join(", ", new[] { shop.Address, shop.City }.Where(s => !string.IsNullOrWhiteSpace(s))));
 
-        var result = await RunAsync(profile, file, fileName, n => UsedByAsync(n, shopId: shop.Id));
+        var result = await RunAsync(profile, file, fileName, n => UsedByAsync(n, shopId: shop.Id), $"shop:{shop.Id}");
         if (result is null) return;
         await db.Entry(doc).ReloadAsync();
         if (doc.DocUrl != url) return; // replaced by a newer upload while this one was being read
@@ -67,9 +68,10 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
         var s = doc.Supplier;
         var profile = new DocumentProfile(doc.DocType, Label(doc.DocType), [s.ContactPerson], [s.CompanyName],
             RegistrationNumber: s.RegistrationNumber,
-            Address: string.Join(", ", new[] { s.Address, s.City }.Where(x => !string.IsNullOrWhiteSpace(x))));
+            Address: string.Join(", ", new[] { s.Address, s.City }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            VatNumber: s.VatNumber);
 
-        var result = await RunAsync(profile, file, fileName, n => UsedByAsync(n, supplierId: s.Id));
+        var result = await RunAsync(profile, file, fileName, n => UsedByAsync(n, supplierId: s.Id), $"supplier:{s.Id}");
         if (result is null) return;
         await db.Entry(doc).ReloadAsync();
         if (doc.DocUrl != url) return;
@@ -109,14 +111,21 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
     private readonly record struct CheckResult(DocumentVerdict? Verdict, DocumentReading? Reading, string? Unavailable, string? OtherKindUse);
 
     private async Task<CheckResult?> RunAsync(DocumentProfile profile, byte[] file, string fileName,
-        Func<string, Task<(string? SameKind, string? OtherKind)>> usedBy)
+        Func<string, Task<(string? SameKind, string? OtherKind)>> usedBy, string? vendorData = null)
     {
-        var (reading, unavailable) = await reader.ReadAsync(file, fileName, DocumentRules.Describe(profile.DocType));
+        // Proof of address goes to Didit (address checked on a map, file forensics) when it's set up
+        var (reading, unavailable) = profile.DocType == "proof_of_address" && poaReader is { Enabled: true }
+            ? await poaReader.ReadAsync(file, fileName, profile.Address, vendorData)
+            : await reader.ReadAsync(file, fileName, DocumentRules.Describe(profile.DocType));
         if (reading is null) return new CheckResult(null, null, unavailable, null);
 
-        var number = profile.DocType == "cipc_certificate"
-            ? DocumentRules.NormalizeRegistration(reading.RegistrationNumber)
-            : SaValidation.Digits(reading.IdNumber) is { Length: > 0 } id ? id : null;
+        var number = profile.DocType switch
+        {
+            "cipc_certificate" => DocumentRules.NormalizeRegistration(reading.RegistrationNumber),
+            "sars_registration" => DocumentRules.NormalizeTaxNumber(reading.TaxNumber),
+            "proof_of_address" => null,
+            _ => SaValidation.Digits(reading.IdNumber) is { Length: > 0 } id ? id : null,
+        };
         var (sameKind, otherKind) = number is null ? (null, null) : await usedBy(number);
         var verdict = DocumentRules.Evaluate(reading, profile, DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2)), sameKind);
         if (otherKind is not null)
@@ -203,6 +212,8 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
         "id_document" => "ID document",
         "cipc_certificate" => "CIPC certificate",
         "tax_clearance" => "tax clearance",
+        "sars_registration" => "SARS registration",
+        "proof_of_address" => "proof of address",
         "bee_certificate" => "B-BBEE certificate",
         "product_license" => "product licence",
         "licence" => "driving licence",

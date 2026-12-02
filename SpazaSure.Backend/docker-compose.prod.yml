@@ -135,6 +135,8 @@ services:
       ASPNETCORE_ENVIRONMENT:               Production
       PublicApiUrl:                         ${PROD_PUBLIC_API_URL:-https://api.spazasure.co.za}
       ASPNETCORE_URLS:                      http://+:5002
+      # Claude reads packaging photos; the automatic checks are off while this is empty
+      Anthropic__ApiKey:                    ${PROD_ANTHROPIC_API_KEY:-}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=spazasure;Username=spazasure_prod_user;Password=${PROD_DB_PASSWORD};SSL Mode=Disable"
       RabbitMQ__Host:                       rabbitmq
       RabbitMQ__Username:                   spazasure
@@ -185,6 +187,8 @@ services:
       ASPNETCORE_ENVIRONMENT:               Production
       PublicApiUrl:                         ${PROD_PUBLIC_API_URL:-https://api.spazasure.co.za}
       ASPNETCORE_URLS:                      http://+:5005
+      # Claude reads supplier and shop compliance documents; the automatic checks are off while this is empty
+      Anthropic__ApiKey:                    ${PROD_ANTHROPIC_API_KEY:-}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=spazasure;Username=spazasure_prod_user;Password=${PROD_DB_PASSWORD};SSL Mode=Disable"
       RabbitMQ__Host:                       rabbitmq
       RabbitMQ__Username:                   spazasure
@@ -202,6 +206,8 @@ services:
       Paystack__PlanCodes__SupplierSilverAnnual: ${PROD_PAYSTACK_PLAN_SUPPLIER_SILVER_ANNUAL:-}
       Paystack__PlanCodes__SupplierGoldMonthly: ${PROD_PAYSTACK_PLAN_SUPPLIER_GOLD_MONTHLY:-}
       Paystack__PlanCodes__SupplierGoldAnnual: ${PROD_PAYSTACK_PLAN_SUPPLIER_GOLD_ANNUAL:-}
+      # Didit reads uploaded proof-of-address documents (same key as the compliance service)
+      Didit__ApiKey:                        ${PROD_DIDIT_API_KEY:-}
       # Object storage — see appsettings.Production.json for the defaults
       # these override. The `prod_uploads` volume above becomes an unused
       # fallback once this is set; it's kept only so Storage__Provider can
@@ -343,6 +349,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT:               Production
       ASPNETCORE_URLS:                      http://+:5141
+      # Claude reads driver documents; the automatic checks are off while this is empty
+      Anthropic__ApiKey:                    ${PROD_ANTHROPIC_API_KEY:-}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=spazasure;Username=spazasure_prod_user;Password=${PROD_DB_PASSWORD};SSL Mode=Disable"
       RabbitMQ__Host:                       rabbitmq
       RabbitMQ__Username:                   spazasure

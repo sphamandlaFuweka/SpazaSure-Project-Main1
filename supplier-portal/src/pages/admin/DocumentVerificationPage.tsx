@@ -10,7 +10,7 @@ import clsx from 'clsx';
 import api, { resolveUploadUrl, apiErrorMessage } from '../../services/api';
 import { openAdminDiditCheck, decideAdminIdentity } from '../../services/adminDidit';
 import { Spinner } from '../../components/ui';
-import { Building2, Receipt, Handshake, ClipboardList, Calendar, Mail, type LucideIcon } from 'lucide-react';
+import { Building2, Receipt, Handshake, ClipboardList, Calendar, Mail, MapPin, type LucideIcon } from 'lucide-react';
 
 type DocStatus = 'pending' | 'approved' | 'rejected';
 type FilterStatus = 'all' | DocStatus;
@@ -100,6 +100,7 @@ const identityBadge: Record<string, { label: string; className: string }> = {
 
 const docLabels: Record<string, string> = {
   cipc_certificate: 'CIPC Certificate',
+  sars_registration: 'SARS Registration',
   tax_clearance: 'Tax Clearance Certificate',
   bee_certificate: 'BEE Certificate',
   product_license: 'Product License',
@@ -108,12 +109,13 @@ const docLabels: Record<string, string> = {
   health_cert: 'Health Certificate',
   lease_agreement: 'Lease Agreement',
   id_document: 'ID Document',
+  proof_of_address: 'Proof of Address',
 };
 
 /** Documents each kind of account needs (shops: same list as the SpazaSure Verified sticker). */
 const requiredDocsFor: Record<DocTab, string[]> = {
-  supplier: ['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'],
-  spaza: ['business_permit', 'health_certificate'],
+  supplier: ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'],
+  spaza: ['business_permit', 'health_certificate', 'proof_of_address'],
 };
 
 const docIcons: Record<string, LucideIcon> = {
@@ -121,6 +123,8 @@ const docIcons: Record<string, LucideIcon> = {
   tax_clearance: Receipt,
   bee_certificate: Handshake,
   product_license: ClipboardList,
+  sars_registration: Receipt,
+  proof_of_address: MapPin,
 };
 
 function DocIcon({ type, size = 20 }: { type: string; size?: number }) {

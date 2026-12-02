@@ -23,6 +23,10 @@ public sealed class DocumentReading
     [JsonPropertyName("issuer")] public string? Issuer { get; set; }
     [JsonPropertyName("tamperingSigns")] public List<string> TamperingSigns { get; set; } = [];
     [JsonPropertyName("notes")] public string? Notes { get; set; }
+    /// <summary>Issues an outside checker raised (e.g. Didit's proof-of-address warnings), shown to admins as warnings.</summary>
+    [JsonPropertyName("providerWarnings")] public List<string> ProviderWarnings { get; set; } = [];
+    /// <summary>Who read the document: "claude" or "didit".</summary>
+    [JsonPropertyName("readBy")] public string? ReadBy { get; set; }
 }
 
 /// <summary>What a document should say, taken from the profile of the account that uploaded it.</summary>
@@ -35,7 +39,9 @@ public sealed record DocumentProfile(
     string? RegistrationNumber = null,
     string? Address = null,
     /// <summary>The expiry date someone typed when uploading (driver documents).</summary>
-    DateOnly? EnteredExpiry = null);
+    DateOnly? EnteredExpiry = null,
+    /// <summary>The VAT number on the profile, compared with a SARS registration document.</summary>
+    string? VatNumber = null);
 
 public sealed record DocumentFinding(string Label, string Status, string Detail);
 
@@ -54,13 +60,15 @@ public static class DocumentRules
 
     /// <summary>How each document type is checked.</summary>
     private sealed record Rule(string Description, Holder Holder, bool HasIdNumber = false, bool HasRegistration = false,
-        bool MustExpire = false, int? MaxAgeMonths = null, bool HasAddress = false);
+        bool MustExpire = false, int? MaxAgeMonths = null, bool HasAddress = false, bool HasTaxNumber = false);
 
     private static Rule RuleFor(string docType) => docType switch
     {
         "id_document" => new("a South African ID document (green ID book or smart ID card) or a passport", Holder.Person, HasIdNumber: true),
         "cipc_certificate" => new("a CIPC company registration certificate (CoR14.3 or similar)", Holder.Business, HasRegistration: true),
         "tax_clearance" => new("a SARS tax compliance status (TCS) letter or tax clearance certificate", Holder.Business, MaxAgeMonths: 12),
+        "sars_registration" => new("a SARS registration notice for income tax or VAT (e.g. a notice of registration or VAT103 certificate)", Holder.Business, HasTaxNumber: true),
+        "proof_of_address" => new("a proof of address: a utility bill, municipal rates account, bank statement or government letter showing the address", Holder.Either, MaxAgeMonths: 3, HasAddress: true),
         "bee_certificate" => new("a B-BBEE certificate or sworn affidavit", Holder.Business, MustExpire: true, MaxAgeMonths: 12),
         "product_license" => new("a product licence, permit or registration certificate", Holder.Business),
         "business_permit" => new("a municipal business or trading permit/licence", Holder.Either, HasAddress: true),
@@ -134,8 +142,21 @@ public static class DocumentRules
                 Add("Registration number", "pass", string.IsNullOrEmpty(p.RegistrationNumber) ? $"{reg} (no number on the profile to compare)" : "Matches the profile.");
             number = reg ?? number;
         }
+        if (rule.HasTaxNumber)
+        {
+            var tax = NormalizeTaxNumber(r.TaxNumber);
+            var vat = NormalizeTaxNumber(p.VatNumber);
+            if (tax is null)
+                Add("Tax number", SaValidation.Digits(r.TaxNumber).Length == 0 ? "warn" : "fail",
+                    SaValidation.Digits(r.TaxNumber).Length == 0 ? "No SARS tax or VAT number could be read." : $"{r.TaxNumber} is not a valid 10-digit SARS number.");
+            else if (IsVatNumber(tax) && vat is not null && vat != tax)
+                Add("Tax number", "fail", $"The VAT number on the document ({tax}) is not the one on the profile ({vat}).");
+            else
+                Add("Tax number", "pass", IsVatNumber(tax) && vat is not null ? "VAT number matches the profile." : $"{tax} (no matching number on the profile to compare)");
+            number = tax ?? number;
+        }
         if (number is not null && numberUsedBy is not null)
-            Add("Used elsewhere", "fail", $"This {(rule.HasIdNumber ? "ID" : "registration")} number is already on the documents of another account ({numberUsedBy}).");
+            Add("Used elsewhere", "fail", $"This {(rule.HasIdNumber ? "ID" : rule.HasTaxNumber ? "tax" : "registration")} number is already on the documents of another account ({numberUsedBy}).");
 
         // Dates
         var expiry = ParseDate(r.ExpiryDate);
@@ -164,6 +185,8 @@ public static class DocumentRules
 
         foreach (var sign in r.TamperingSigns.Take(3))
             Add("Looks edited", "warn", sign);
+        foreach (var warning in r.ProviderWarnings.Take(5))
+            Add("Didit check", "warn", warning);
 
         return Done(findings, expiry, number, expired);
     }
@@ -236,6 +259,16 @@ public static class DocumentRules
         var digits = SaValidation.Digits(value);
         return digits.Length == 12 ? $"{digits[..4]}/{digits[4..10]}/{digits[10..]}" : null;
     }
+
+    /// <summary>SARS income tax and VAT numbers are 10 digits; null when it isn't one.</summary>
+    public static string? NormalizeTaxNumber(string? value)
+    {
+        var digits = SaValidation.Digits(value);
+        return digits.Length == 10 ? digits : null;
+    }
+
+    /// <summary>VAT numbers start with 4; income tax reference numbers start with 0, 1, 2, 3 or 9.</summary>
+    private static bool IsVatNumber(string tax) => tax.StartsWith('4');
 
     private static string Mask(string id) => id.Length > 6 ? id[..6] + new string('*', id.Length - 6) : id;
 

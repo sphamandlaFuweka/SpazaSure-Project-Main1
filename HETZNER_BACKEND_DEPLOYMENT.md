@@ -248,8 +248,32 @@ different keys and workflows. While testing with a sandbox key, also set
 the check that the document or company matches the profile is skipped. Remove it
 (or set `false`) when switching to the live key.
 
+The same `PROD_DIDIT_API_KEY` is also given to the user service, which sends every
+uploaded **proof of address** (suppliers and shops) to Didit's proof-of-address API
+($0.20 each): it reads the name, address and dates, checks the address on a map and
+checks the file for editing. SpazaSure's own rules then decide: older than 3 months is
+rejected, a different name or address is flagged for an admin. Without the key, proof of
+address is read like the other documents (CIPC, SARS registration, tax clearance,
+B-BBEE, product licence), which needs the Anthropic key.
+
 When Didit runs out of credit, users see that checks are temporarily unavailable
 and admins get an alert (at most hourly). Top up at business.didit.me.
+
+## Claude (automatic document and packaging checks)
+
+Claude reads uploaded compliance documents (CIPC, SARS registration, tax clearance,
+B-BBEE, product licence, permits, driver documents) and compares them with the profile,
+and reads packaging photos for signs of counterfeits. Until a key is set these checks
+report "unavailable" and admins review everything by hand.
+
+1. Create an API key at https://platform.claude.com (Settings → API keys) and add
+   billing credit.
+2. Set a monthly spend limit for the workspace (Settings → Limits).
+3. Add the GitHub production secret `PROD_ANTHROPIC_API_KEY` and redeploy the backend.
+   It is given to the product, user and delivery services.
+
+Rough cost: about $0.02–$0.06 per document (Claude Opus 5.5) and about $0.01–$0.03 per
+packaging photo (Claude Sonnet 5.5, escalating to Opus for unclear cases).
 
 ## Privacy (POPIA)
 

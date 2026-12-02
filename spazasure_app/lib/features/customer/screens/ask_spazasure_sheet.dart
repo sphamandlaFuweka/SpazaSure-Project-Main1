@@ -134,7 +134,7 @@ const _topics = [
     'How do I know a shop is SpazaSure Verified?',
     'Verified shops display a green SpazaSure Verified sticker with a QR code and shop number. '
         'Scan the QR code or type the shop number in the app to check it. Verified means SpazaSure '
-        'has checked the shop\'s business permit, health certificate and owner ID.',
+        'has checked the shop\'s business permit, health certificate, proof of address and owner ID.',
     ['verified', 'sticker', 'trust', 'shop number', 'legit', 'genuine shop'],
     [_Link.verifyShop],
   ),

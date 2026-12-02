@@ -35,6 +35,13 @@ class _ComplianceScreenState extends State<ComplianceScreen>
       'https://www.health.gov.za',
       true,
     ),
+    'proof_of_address': _DocMeta(
+      'Proof of Address',
+      Icons.location_on_outlined,
+      'Municipality or bank',
+      'https://www.gov.za',
+      true,
+    ),
     'lease_agreement': _DocMeta(
       'Lease Agreement',
       Icons.home_work_outlined,

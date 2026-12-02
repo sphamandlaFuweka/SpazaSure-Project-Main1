@@ -78,7 +78,7 @@ function mapOrder(o: any): Order {
   };
 }
 
-const REQUIRED_DOCS_LIST = ['cipc_certificate', 'tax_clearance', 'bee_certificate', 'product_license'];
+const REQUIRED_DOCS_LIST = ['cipc_certificate', 'sars_registration', 'tax_clearance', 'bee_certificate', 'product_license', 'proof_of_address'];
 
 export default function OrdersPage() {
   const navigate = useNavigate();
