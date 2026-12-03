@@ -8,6 +8,7 @@ import 'package:spazasure_app/core/widgets/address_autocomplete_field.dart';
 import 'package:spazasure_app/services/address_service.dart';
 import 'package:spazasure_app/providers/auth_provider.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
+import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 
 class CustomerRegisterScreen extends StatefulWidget {
   const CustomerRegisterScreen({super.key});
@@ -43,6 +44,10 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   bool _gettingLocation = false;
   bool _nearbyRecommendations = false;
   bool _marketingOptIn = false;
+
+  /// Registering as a student: after sign-up they go straight to the student setup (campus,
+  /// residence, student card), which unlocks residence deliveries and res deals.
+  bool _isStudent = false;
   bool _acceptedPrivacyNotice = false;
   double? _latitude;
   double? _longitude;
@@ -341,11 +346,13 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
             : null,
       );
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/customer-home',
-        (route) => false,
-      );
+      final navigator = Navigator.of(context);
+      navigator.pushNamedAndRemoveUntil('/customer-home', (route) => false);
+      if (_isStudent) {
+        navigator.push(
+          MaterialPageRoute(builder: (_) => const StudentScreen()),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -369,6 +376,8 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
           children: [
             _buildIntro(),
+            const SizedBox(height: 16),
+            _studentChoice(),
             const SizedBox(height: 20),
             _buildSection(
               number: 'A',
@@ -939,6 +948,29 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
     style: Theme.of(
       context,
     ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+  );
+
+  Widget _studentChoice() => Material(
+    color: _isStudent
+        ? AppColors.primary.withValues(alpha: 0.08)
+        : AppColors.accent.withValues(alpha: 0.15),
+    borderRadius: BorderRadius.circular(16),
+    child: SwitchListTile(
+      value: _isStudent,
+      onChanged: (on) => setState(() => _isStudent = on),
+      secondary: const Icon(
+        Icons.school_rounded,
+        color: AppColors.primary,
+        size: 30,
+      ),
+      title: const Text(
+        "I'm a student",
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: const Text(
+        'Get groceries delivered to your res, order from a lower minimum and join res deals with your friends.',
+      ),
+    ),
   );
 
   Widget _checkOption(
