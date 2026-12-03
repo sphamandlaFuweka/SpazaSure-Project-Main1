@@ -24,6 +24,8 @@ class _NotificationSettingsScreenState
   bool? _vibrate;
   bool? _smsOffers; // null while loading, or when it couldn't be loaded
   bool _savingSms = false;
+  bool? _smsUpdates; // order, payment and account texts; null while loading
+  bool _savingSmsUpdates = false;
 
   bool get _isCustomer =>
       context.read<AuthProvider>().session?.role == 'customer';
@@ -44,6 +46,56 @@ class _NotificationSettingsScreenState
       });
     }
     _loadSmsOffers();
+    _loadSmsUpdates();
+  }
+
+  Future<void> _loadSmsUpdates() async {
+    try {
+      final res = await ApiService.get('/shop/notifications/sms');
+      final data = res['data'];
+      if (mounted) {
+        setState(
+          () => _smsUpdates = !(data is Map && data['enabled'] == false),
+        );
+      }
+    } catch (_) {
+      // Leave the switch hidden when it can't be loaded
+    }
+  }
+
+  Future<void> _setSmsUpdates(bool on) async {
+    final previous = _smsUpdates;
+    setState(() {
+      _smsUpdates = on;
+      _savingSmsUpdates = true;
+    });
+    try {
+      await ApiService.put('/shop/notifications/sms', {'enabled': on});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              on
+                  ? "SMS updates are on: we'll text you about orders, payments and your account when you don't get our app alerts."
+                  : "SMS updates are off. You'll still see updates in the app.",
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _smsUpdates = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingSmsUpdates = false);
+    }
   }
 
   Future<void> _loadSmsOffers() async {
@@ -165,25 +217,38 @@ class _NotificationSettingsScreenState
                   'Your phone in silent mode stays silent, and in vibrate mode only buzzes.',
                   style: AppTextStyles.caption,
                 ),
-                if (_smsOffers != null) ...[
+                if (_smsOffers != null || _smsUpdates != null) ...[
                   const SizedBox(height: 24),
                   _heading('SMS'),
                   _card([
-                    SwitchListTile(
-                      secondary: const Icon(Icons.sms_outlined),
-                      title: const Text('News and offers by SMS'),
-                      subtitle: Text(
-                        _isCustomer
-                            ? 'Deals, new shops near you and SpazaSure news'
-                            : 'Order reminders, deals from suppliers and SpazaSure news',
+                    if (_smsUpdates != null)
+                      SwitchListTile(
+                        secondary: const Icon(Icons.mark_chat_unread_outlined),
+                        title: const Text('SMS updates'),
+                        subtitle: const Text(
+                          "Texts about your orders, payments and account when our app alerts can't reach you",
+                        ),
+                        value: _smsUpdates!,
+                        onChanged: _savingSmsUpdates ? null : _setSmsUpdates,
                       ),
-                      value: _smsOffers!,
-                      onChanged: _savingSms ? null : _setSmsOffers,
-                    ),
+                    if (_smsUpdates != null && _smsOffers != null)
+                      const Divider(height: 1),
+                    if (_smsOffers != null)
+                      SwitchListTile(
+                        secondary: const Icon(Icons.sms_outlined),
+                        title: const Text('News and offers by SMS'),
+                        subtitle: Text(
+                          _isCustomer
+                              ? 'Deals, new shops near you and SpazaSure news'
+                              : 'Order reminders, deals from suppliers and SpazaSure news',
+                        ),
+                        value: _smsOffers!,
+                        onChanged: _savingSms ? null : _setSmsOffers,
+                      ),
                   ]),
                   const SizedBox(height: 12),
                   Text(
-                    'Order, payment and account updates are always sent. You can also reply STOP to any offer SMS.',
+                    'Updates always appear in the app too. You can also reply STOP to any offer SMS.',
                     style: AppTextStyles.caption,
                   ),
                 ],

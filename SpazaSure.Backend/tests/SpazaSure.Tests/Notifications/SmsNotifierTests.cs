@@ -24,10 +24,14 @@ public class SmsNotifierTests
     }
 
     private static (SmsNotifier Notifier, FakeSms Sms, User User) Setup(
-        bool enabled = true, string? userPhone = "082 123 4567", int dailyLimit = 300)
+        bool enabled = true, string? userPhone = "082 123 4567", int dailyLimit = 300, bool smsUpdatesOff = false)
     {
         var db = DbContextHelper.CreateInMemoryDb();
-        var user = new User { Email = "s@test.com", Phone = userPhone, PasswordHash = "h", RoleId = db.Roles.First(r => r.Name == "supplier").Id };
+        var user = new User
+        {
+            Email = "s@test.com", Phone = userPhone, PasswordHash = "h", RoleId = db.Roles.First(r => r.Name == "supplier").Id,
+            SmsUpdatesOffAt = smsUpdatesOff ? DateTime.UtcNow : null,
+        };
         db.Users.Add(user);
         db.SaveChanges();
 
@@ -121,5 +125,14 @@ public class SmsNotifierTests
         text.Should().StartWith("SpazaSure: Business verified. Your \"business\" check passed - ");
         text.Should().EndWith("...");
         text.Should().NotContain("✓");
+    }
+
+    [Fact]
+    public async Task SomeoneWhoSwitchedOffSmsUpdates_IsNotTexted()
+    {
+        var (notifier, sms, user) = Setup(smsUpdatesOff: true);
+
+        (await notifier.SendAsync("order.delivered", user.Id.ToString(), "Order delivered", "x")).Should().BeFalse();
+        sms.Sent.Should().BeEmpty();
     }
 }

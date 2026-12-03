@@ -4479,6 +4479,10 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
 
+                    b.Property<DateTime?>("SmsUpdatesOffAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sms_updates_off_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")

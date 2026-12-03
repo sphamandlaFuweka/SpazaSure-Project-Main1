@@ -22,6 +22,8 @@ public class User : BaseEntity
     public DateTime? LastSeenAt { get; set; }
     /// <summary>Set when they unsubscribe from the onboarding and reminder emails.</summary>
     public DateTime? EmailUnsubscribedAt { get; set; }
+    /// <summary>When the person switched off SMS updates (orders, payouts, account); null = on.</summary>
+    public DateTime? SmsUpdatesOffAt { get; set; }
     public string? ProfilePhotoUrl { get; set; }
 
     // Dashboard staff (role "admin") only.

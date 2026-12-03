@@ -50,7 +50,10 @@ public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILo
         if (!Enabled || !Qualifies(routingKey) || !Guid.TryParse(userId, out var id)) return false;
 
         using var scope = scopes.CreateScope();
-        var phone = await FindPhoneAsync(scope.ServiceProvider.GetRequiredService<SpazaSureDbContext>(), id, ct);
+        var db = scope.ServiceProvider.GetRequiredService<SpazaSureDbContext>();
+        // Switched off in the app's Notifications settings
+        if (await db.Users.AsNoTracking().AnyAsync(u => u.Id == id && u.SmsUpdatesOffAt != null, ct)) return false;
+        var phone = await FindPhoneAsync(db, id, ct);
         if (phone is null) return false;
 
         if (!TryTakeQuota(phone))

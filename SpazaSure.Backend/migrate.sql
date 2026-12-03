@@ -2387,4 +2387,11 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261203060853_AddShopperOccupation', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- The app's "SMS updates" switch: when the person turned off order/payout/account texts (null = on)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sms_updates_off_at timestamp with time zone;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203111329_AddSmsUpdatesSwitch', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;
