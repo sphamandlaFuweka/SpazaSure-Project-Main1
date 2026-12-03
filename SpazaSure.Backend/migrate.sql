@@ -2322,4 +2322,55 @@ WHERE parent.slug = 'other-essentials'
   AND child.slug IN ('fuel-energy', 'batteries-electrical', 'stationery', 'pet-care')
   AND child.parent_id IS DISTINCT FROM parent.id;
 
+-- Students and residences: students pick their residence; their orders go out together on its delivery day
+CREATE TABLE IF NOT EXISTS residences (
+    id uuid NOT NULL DEFAULT gen_random_uuid(),
+    name character varying(150) NOT NULL,
+    campus character varying(150) NOT NULL,
+    address character varying(300) NOT NULL,
+    city character varying(100),
+    province character varying(80) NOT NULL,
+    latitude double precision NOT NULL,
+    longitude double precision NOT NULL,
+    delivery_day integer NOT NULL DEFAULT 5,
+    cutoff_hour integer NOT NULL DEFAULT 18,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp with time zone NOT NULL DEFAULT NOW(),
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_residences PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_residences_campus_name ON residences (campus, name);
+
+CREATE TABLE IF NOT EXISTS student_profiles (
+    id uuid NOT NULL DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    campus character varying(150) NOT NULL,
+    student_number character varying(40) NOT NULL,
+    residence_id uuid REFERENCES residences(id) ON DELETE SET NULL,
+    room character varying(60),
+    card_url text,
+    status character varying(20) NOT NULL DEFAULT 'pending',
+    review_note text,
+    reviewed_at timestamp with time zone,
+    check_status character varying(20) NOT NULL DEFAULT 'none',
+    check_summary text,
+    check_details text,
+    checked_at timestamp with time zone,
+    document_number text,
+    created_at timestamp with time zone NOT NULL DEFAULT NOW(),
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_student_profiles PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_student_profiles_user_id ON student_profiles (user_id);
+CREATE INDEX IF NOT EXISTS ix_student_profiles_residence_id ON student_profiles (residence_id);
+
+ALTER TABLE spaza_shops ADD COLUMN IF NOT EXISTS residence_id uuid;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS residence_id uuid;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS residence_delivery_date date;
+CREATE INDEX IF NOT EXISTS ix_orders_residence_id_residence_delivery_date ON orders (residence_id, residence_delivery_date);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261202230714_AddStudentResidences', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

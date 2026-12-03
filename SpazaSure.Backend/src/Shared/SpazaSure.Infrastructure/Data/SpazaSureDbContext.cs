@@ -55,6 +55,8 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
     public DbSet<ShopCashEntry> ShopCashEntries => Set<ShopCashEntry>();
     public DbSet<ShopLessonProgress> ShopLessonProgress => Set<ShopLessonProgress>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
+    public DbSet<Residence> Residences => Set<Residence>();
+    public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
     public DbSet<CustomerSubscription> CustomerSubscriptions => Set<CustomerSubscription>();
     public DbSet<BillingProfile> BillingProfiles => Set<BillingProfile>();
     public DbSet<SavedCard> SavedCards => Set<SavedCard>();
@@ -239,6 +241,31 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
             e.HasOne(cp => cp.User).WithOne(u => u.CustomerProfile)
              .HasForeignKey<CustomerProfile>(cp => cp.UserId);
             e.HasIndex(cp => cp.UserId).IsUnique();
+        });
+
+        model.Entity<Residence>(e =>
+        {
+            e.ToTable("residences");
+            e.Property(r => r.Name).HasMaxLength(150);
+            e.Property(r => r.Campus).HasMaxLength(150);
+            e.Property(r => r.Address).HasMaxLength(300);
+            e.Property(r => r.City).HasMaxLength(100);
+            e.Property(r => r.Province).HasMaxLength(80);
+            e.HasIndex(r => new { r.Campus, r.Name }).IsUnique();
+        });
+
+        model.Entity<StudentProfile>(e =>
+        {
+            e.ToTable("student_profiles");
+            e.Property(s => s.Campus).HasMaxLength(150);
+            e.Property(s => s.StudentNumber).HasMaxLength(40);
+            e.Property(s => s.Room).HasMaxLength(60);
+            e.Property(s => s.Status).HasMaxLength(20);
+            e.Property(s => s.CheckStatus).HasMaxLength(20);
+            e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId);
+            e.HasOne(s => s.Residence).WithMany().HasForeignKey(s => s.ResidenceId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(s => s.UserId).IsUnique();
+            e.HasIndex(s => s.ResidenceId);
         });
 
         model.Entity<CustomerSubscription>(e =>
@@ -429,6 +456,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
         {
             e.ToTable("orders");
             e.HasIndex(o => o.OrderNumber).IsUnique();
+            e.HasIndex(o => new { o.ResidenceId, o.ResidenceDeliveryDate });
             e.HasIndex(o => new { o.GroupBuyId, o.ShopId })
                 .IsUnique()
                 .HasFilter("group_buy_id IS NOT NULL");

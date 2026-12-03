@@ -15,6 +15,7 @@ import 'package:spazasure_app/providers/auth_provider.dart';
 import 'package:spazasure_app/services/customer_profile_service.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/core/widgets/language_picker.dart';
+import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 import 'package:spazasure_app/features/customer/plus_gate.dart';
 
 /// The customer role's own Profile tab — deliberately distinct from the
@@ -477,6 +478,16 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
             context,
             feature: tr('home.rewards'),
             builder: (_) => const CustomerRewardsScreen(),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.school_rounded, color: AppColors.primary),
+          title: const Text('Student account'),
+          subtitle: const Text('Deliveries to your res, from a lower minimum'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StudentScreen()),
           ),
         ),
         ListTile(

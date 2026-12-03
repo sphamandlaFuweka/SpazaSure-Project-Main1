@@ -47,6 +47,9 @@ public class Order : BaseEntity
     /// <summary>The driver an admin allocated to deliver this order.</summary>
     public Guid? DriverId { get; set; }
     public DateTime? DriverAssignedAt { get; set; }
+    /// <summary>A student's order: the residence it goes to and the residence delivery day it is on.</summary>
+    public Guid? ResidenceId { get; set; }
+    public DateOnly? ResidenceDeliveryDate { get; set; }
     /// <summary>When the driver confirmed, on their link, that they collected the order from the supplier.</summary>
     public DateTime? CollectedAt { get; set; }
     /// <summary>Where the phone was when delivery was confirmed, as proof the driver was at the shop.</summary>

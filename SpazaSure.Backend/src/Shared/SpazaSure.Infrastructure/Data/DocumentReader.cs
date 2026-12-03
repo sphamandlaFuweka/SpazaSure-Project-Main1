@@ -28,6 +28,8 @@ public class DocumentReader(IConfiguration config, ILogger<DocumentReader> logge
         - idNumber: a 13-digit SA ID number (or passport number), digits only.
         - registrationNumber: a CIPC registration number such as 2020/123456/07.
         - taxNumber: an income tax or VAT number, or a SARS tax compliance PIN.
+        - cardNumber: the student or membership number printed on a card. businessName is the
+          university or college that issued it.
         - expiryDate: when it stops being valid ("valid until", "expiry", a lease end date).
         readable is false for blurry, cut-off, blank or non-document images.
         matchesRequestedType says whether this really is the requested kind of document.
@@ -123,6 +125,7 @@ public class DocumentReader(IConfiguration config, ILogger<DocumentReader> logge
         ["idNumber"] = Text("SA ID or passport number, digits only"),
         ["registrationNumber"] = Text("CIPC registration number"),
         ["taxNumber"] = Text("Tax, VAT or SARS PIN number"),
+        ["cardNumber"] = Text("Student, staff or membership number printed on a card"),
         ["address"] = Text("Address on the document"),
         ["issueDate"] = Text("Issue date, YYYY-MM-DD"),
         ["expiryDate"] = Text("Expiry or end date, YYYY-MM-DD"),

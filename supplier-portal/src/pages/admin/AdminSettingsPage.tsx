@@ -469,6 +469,13 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setRules({ ...rules, bulkBuyerMinOrderAmount: e.target.value === '' ? 0 : Number(e.target.value) })} />
                     <p className="text-xs text-ink-3 mt-1.5">Smallest order a Bulk Buyer can place with one supplier, in products (delivery not counted).</p>
                   </div>
+                  <div>
+                    <label className="label" htmlFor="studentMin">Student minimum order per supplier (R)</label>
+                    <input id="studentMin" type="number" min="0" max="1000000" step="50" className="input"
+                      value={rules.studentMinOrderAmount}
+                      onChange={(e) => setRules({ ...rules, studentMinOrderAmount: e.target.value === '' ? 0 : Number(e.target.value) })} />
+                    <p className="text-xs text-ink-3 mt-1.5">Lower, since verified students' orders share their residence's delivery run.</p>
+                  </div>
                 </div>
               </div>
               <div className="max-w-xs">

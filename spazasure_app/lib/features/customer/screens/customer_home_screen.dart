@@ -13,6 +13,7 @@ import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/features/customer/plus_gate.dart';
 import 'package:spazasure_app/features/customer/screens/bulk_shop_screen.dart';
+import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
   const CustomerHomeScreen({super.key});
@@ -106,6 +107,7 @@ class CustomerHomeScreen extends StatelessWidget {
             ],
           ),
         ),
+        const StudentHomeCard(),
         const SizedBox(height: 24),
         _action(
           context,

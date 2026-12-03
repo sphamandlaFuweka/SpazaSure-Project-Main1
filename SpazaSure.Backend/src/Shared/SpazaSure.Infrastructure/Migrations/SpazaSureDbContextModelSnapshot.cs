@@ -1704,6 +1704,14 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
 
+                    b.Property<DateOnly?>("ResidenceDeliveryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("residence_delivery_date");
+
+                    b.Property<Guid?>("ResidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("residence_id");
+
                     b.Property<Guid>("ShopId")
                         .HasColumnType("uuid")
                         .HasColumnName("shop_id");
@@ -1775,6 +1783,9 @@ namespace SpazaSure.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_orders_group_buy_id_shop_id")
                         .HasFilter("group_buy_id IS NOT NULL");
+
+                    b.HasIndex("ResidenceId", "ResidenceDeliveryDate")
+                        .HasDatabaseName("ix_orders_residence_id_residence_delivery_date");
 
                     b.ToTable("orders", (string)null);
                 });
@@ -2547,6 +2558,80 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasDatabaseName("ix_reports_status");
 
                     b.ToTable("reports", (string)null);
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.Residence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Campus")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("campus");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CutoffHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("cutoff_hour");
+
+                    b.Property<int>("DeliveryDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_day");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Province")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("province");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_residences");
+
+                    b.HasIndex("Campus", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_residences_campus_name");
+
+                    b.ToTable("residences", (string)null);
                 });
 
             modelBuilder.Entity("SpazaSure.Infrastructure.Entities.Role", b =>
@@ -3589,6 +3674,10 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("registration_details");
 
+                    b.Property<Guid?>("ResidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("residence_id");
+
                     b.Property<string>("ShopCode")
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
@@ -3627,6 +3716,99 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasDatabaseName("ix_spaza_shops_user_id");
 
                     b.ToTable("spaza_shops", (string)null);
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Campus")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("campus");
+
+                    b.Property<string>("CardUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("card_url");
+
+                    b.Property<string>("CheckDetails")
+                        .HasColumnType("text")
+                        .HasColumnName("check_details");
+
+                    b.Property<string>("CheckStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("check_status");
+
+                    b.Property<string>("CheckSummary")
+                        .HasColumnType("text")
+                        .HasColumnName("check_summary");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("document_number");
+
+                    b.Property<Guid?>("ResidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("residence_id");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("Room")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("room");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("student_number");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_student_profiles");
+
+                    b.HasIndex("ResidenceId")
+                        .HasDatabaseName("ix_student_profiles_residence_id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_student_profiles_user_id");
+
+                    b.ToTable("student_profiles", (string)null);
                 });
 
             modelBuilder.Entity("SpazaSure.Infrastructure.Entities.SubscriptionPlan", b =>
@@ -5038,6 +5220,26 @@ namespace SpazaSure.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_spaza_shops_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentProfile", b =>
+                {
+                    b.HasOne("SpazaSure.Infrastructure.Entities.Residence", "Residence")
+                        .WithMany()
+                        .HasForeignKey("ResidenceId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_student_profiles_residences_residence_id");
+
+                    b.HasOne("SpazaSure.Infrastructure.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_profiles_users_user_id");
+
+                    b.Navigation("Residence");
 
                     b.Navigation("User");
                 });

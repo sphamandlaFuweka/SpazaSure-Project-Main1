@@ -56,5 +56,8 @@ public static class BulkBuying
 
     /// <summary>The smallest order this buyer may place with one supplier.</summary>
     public static decimal MinOrderAmount(SpazaShop? buyer, PlatformRules rules) =>
-        IsBulkBuyer(buyer) ? rules.BulkBuyerMinOrderAmount : rules.MinOrderAmount;
+        !IsBulkBuyer(buyer) ? rules.MinOrderAmount
+        // Students' orders share their residence's delivery run, so they can order less at a time
+        : buyer!.ResidenceId is not null ? rules.StudentMinOrderAmount
+        : rules.BulkBuyerMinOrderAmount;
 }

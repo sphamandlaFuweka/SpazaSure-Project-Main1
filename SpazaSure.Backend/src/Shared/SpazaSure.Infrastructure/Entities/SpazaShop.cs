@@ -38,6 +38,8 @@ public class SpazaShop : BaseEntity, IHasIdentityCheck
     /// and payout flow as shops. Shop listings leave bulk buyers out (see ShopAccountTypes).
     /// </summary>
     public string AccountType { get; set; } = ShopAccountTypes.Shop;
+    /// <summary>For an approved student's buyer account: the residence its orders are delivered to.</summary>
+    public Guid? ResidenceId { get; set; }
 
     public User User { get; set; } = null!;
     public ICollection<ShopDocument> Documents { get; set; } = [];

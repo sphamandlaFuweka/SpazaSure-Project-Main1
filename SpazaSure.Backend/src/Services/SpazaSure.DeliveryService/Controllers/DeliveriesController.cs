@@ -92,6 +92,90 @@ public class DeliveriesController(SpazaSureDbContext db, EventPublisher events, 
             driver is null ? "Driver removed from the order." : $"{driver.FullName} is delivering this order."));
     }
 
+    // ── Residence runs: every student's order for one residence and delivery day, delivered together ──
+
+    private IQueryable<Order> OpenResidenceOrders() => db.Orders
+        .Include(o => o.Shop).Include(o => o.Supplier).Include(o => o.SupplierBranch).Include(o => o.Driver)
+        .Where(o => o.ResidenceId != null && DriversController.OpenStatuses.Contains(o.Status) && o.Status != "pending");
+
+    /// <summary>Open student orders grouped by residence and delivery day, soonest first.</summary>
+    [HttpGet("residences")]
+    public async Task<IActionResult> Residences()
+    {
+        var orders = await OpenResidenceOrders().AsNoTracking().Take(2000).ToListAsync();
+        var residenceIds = orders.Select(o => o.ResidenceId!.Value).Distinct().ToList();
+        var residences = await db.Residences.AsNoTracking().Where(r => residenceIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id);
+
+        var runs = orders
+            .GroupBy(o => (Residence: o.ResidenceId!.Value, Date: o.ResidenceDeliveryDate))
+            .OrderBy(g => g.Key.Date).ThenBy(g => residences.GetValueOrDefault(g.Key.Residence)?.Name)
+            .Select(g =>
+            {
+                var r = residences.GetValueOrDefault(g.Key.Residence);
+                var drivers = g.Where(o => o.Driver is not null).Select(o => o.Driver!.FullName).Distinct().ToList();
+                return new
+                {
+                    ResidenceId = g.Key.Residence,
+                    Residence = r?.Name ?? "Residence removed",
+                    r?.Campus, r?.Address, r?.Latitude, r?.Longitude,
+                    g.Key.Date,
+                    Orders = g.Count(),
+                    Students = g.Select(o => o.ShopId).Distinct().Count(),
+                    Suppliers = g.Select(o => o.Supplier.CompanyName).Distinct().ToList(),
+                    Unassigned = g.Count(o => o.DriverId == null),
+                    Drivers = drivers,
+                    Items = g.OrderBy(o => o.Shop.ShopName).Select(Project).ToList(),
+                };
+            }).ToList();
+        return Ok(ApiResponse<object>.Ok(runs));
+    }
+
+    /// <summary>Gives every open order in the run to one driver (or takes the driver off them all).</summary>
+    [HttpPut("residences/{residenceId:guid}/{date}/driver")]
+    public async Task<IActionResult> AssignRun(Guid residenceId, DateOnly date, [FromBody] AssignDriverRequest req)
+    {
+        var ids = await OpenResidenceOrders().AsNoTracking()
+            .Where(o => o.ResidenceId == residenceId && o.ResidenceDeliveryDate == date).Select(o => o.Id).ToListAsync();
+        if (ids.Count == 0) return NotFound(ApiResponse.Fail("No open orders for this residence and day."));
+
+        foreach (var id in ids)
+        {
+            // The same checks and alerts as allocating one order; the first refusal stops the run
+            var result = await Assign(id, req);
+            if (result is not OkObjectResult) return result;
+        }
+        return Ok(ApiResponse.Ok(req.DriverId is null
+            ? $"Driver removed from {ids.Count} orders."
+            : $"{ids.Count} orders allocated to the driver."));
+    }
+
+    /// <summary>Tells every student in the run their delivery is on its way (push, or SMS without the app).</summary>
+    [HttpPost("residences/{residenceId:guid}/{date}/notify")]
+    public async Task<IActionResult> NotifyRun(Guid residenceId, DateOnly date, [FromBody] NotifyRunRequest? req)
+    {
+        var residence = await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId);
+        if (residence is null) return NotFound(ApiResponse.Fail("Residence not found."));
+        var orders = await OpenResidenceOrders().AsNoTracking()
+            .Where(o => o.ResidenceId == residenceId && o.ResidenceDeliveryDate == date).ToListAsync();
+        if (orders.Count == 0) return NotFound(ApiResponse.Fail("No open orders for this residence and day."));
+
+        var message = string.IsNullOrWhiteSpace(req?.Message)
+            ? $"Your SpazaSure order is on its way to {residence.Name}. Have your delivery code ready."
+            : req!.Message!.Trim();
+        if (message.Length > 300) return BadRequest(ApiResponse.Fail("Keep the message under 300 characters."));
+
+        foreach (var student in orders.GroupBy(o => o.Shop.UserId))
+            events.PublishNotification(
+                supplierId: student.Key.ToString(),
+                type: "delivery",
+                title: "Delivery on its way",
+                message: message,
+                priority: "high",
+                referenceId: student.First().Id.ToString(),
+                routingKey: "order.dispatched");
+        return Ok(ApiResponse.Ok($"Told {orders.Select(o => o.Shop.UserId).Distinct().Count()} students."));
+    }
+
     private static object Project(Order o) => new
     {
         o.Id, o.OrderNumber, o.Status, o.PaymentStatus, o.DeliveryType, o.CreatedAt,
@@ -101,10 +185,12 @@ public class DeliveriesController(SpazaSureDbContext db, EventPublisher events, 
         o.DeliveryDistanceKm,
         Driver = o.Driver is null ? null : new { o.Driver.Id, o.Driver.FullName, o.Driver.Phone, o.Driver.VehicleRegistration, o.Driver.LastSeenAt },
         o.DriverAssignedAt,
+        o.ResidenceId, o.ResidenceDeliveryDate,
     };
 }
 
 public record AssignDriverRequest(Guid? DriverId);
+public record NotifyRunRequest(string? Message);
 
 /// <summary>Where an order is: for the shop that ordered it, its supplier and admins.</summary>
 [ApiController]

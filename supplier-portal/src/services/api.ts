@@ -670,6 +670,87 @@ export interface SmsBroadcastPreview {
   last: SmsBroadcastRun | null;
 }
 
+export interface Residence {
+  id: string;
+  name: string;
+  campus: string;
+  address: string;
+  city: string | null;
+  province: string;
+  latitude: number;
+  longitude: number;
+  isActive: boolean;
+  deliveryDay: number;
+  deliveryDayName: string;
+  cutoffHour: number;
+  nextDeliveryDate: string;
+  orderBy: string;
+}
+
+export interface ResidenceInput {
+  name?: string; campus?: string; address?: string; city?: string | null; province?: string;
+  latitude?: number; longitude?: number; deliveryDay?: number; cutoffHour?: number; isActive?: boolean;
+}
+
+export interface AdminStudent {
+  id: string;
+  userId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  campus: string;
+  studentNumber: string;
+  room: string | null;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  residence: string | null;
+  cardUrl: string | null;
+  checkStatus: string;
+  checkSummary: string | null;
+  checkDetails: { findings?: { label: string; status: string; detail: string }[] } | null;
+  reviewNote: string | null;
+  updatedAt: string | null;
+}
+
+export interface ResidenceRunOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  shopName: string;
+  shopPhone: string;
+  deliveryAddress: string | null;
+  supplierName: string;
+  driver: { id: string; fullName: string; phone: string } | null;
+}
+
+export interface ResidenceRun {
+  residenceId: string;
+  residence: string;
+  campus: string | null;
+  address: string | null;
+  date: string | null;
+  orders: number;
+  students: number;
+  suppliers: string[];
+  unassigned: number;
+  drivers: string[];
+  items: ResidenceRunOrder[];
+}
+
+export const adminStudentsApi = {
+  residences: () => api.get('/admin/residences').then((r) => unwrap<{ residence: Residence; students: number }[]>(r)),
+  createResidence: (body: ResidenceInput) => api.post('/admin/residences', body).then((r) => r.data as { message?: string }),
+  updateResidence: (id: string, body: ResidenceInput) => api.put(`/admin/residences/${id}`, body).then((r) => r.data as { message?: string }),
+  students: (status: string) => api.get('/admin/students', { params: { status } }).then((r) => unwrap<AdminStudent[]>(r)),
+  decide: (id: string, approve: boolean, note: string) =>
+    api.post(`/admin/students/${id}/decision`, { approve, note }).then((r) => r.data as { message?: string }),
+  runs: () => api.get('/admin/deliveries/residences').then((r) => unwrap<ResidenceRun[]>(r)),
+  assignRun: (residenceId: string, date: string, driverId: string | null) =>
+    api.put(`/admin/deliveries/residences/${residenceId}/${date}/driver`, { driverId }).then((r) => r.data as { message?: string }),
+  notifyRun: (residenceId: string, date: string, message: string) =>
+    api.post(`/admin/deliveries/residences/${residenceId}/${date}/notify`, { message }).then((r) => r.data as { message?: string }),
+};
+
 export const adminSmsApi = {
   preview: (audiences: string[], message: string) =>
     api.get('/admin/sms-broadcast', { params: { audiences: audiences.join(','), message } })
@@ -1157,6 +1238,8 @@ export interface PlatformRules {
   bulkBuyerMarkupPercent: number;
   /** Smallest order (R, products only) a Bulk Buyer shopper may place with one supplier. 0 = no minimum. */
   bulkBuyerMinOrderAmount: number;
+  /** Smallest order (R, products only) a verified student may place with one supplier. */
+  studentMinOrderAmount: number;
   /** SpazaSure's bank account that shops deposit into to top up their wallet */
   depositBankName: string;
   depositAccountHolder: string;

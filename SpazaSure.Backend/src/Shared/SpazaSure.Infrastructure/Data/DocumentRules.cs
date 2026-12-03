@@ -17,6 +17,8 @@ public sealed class DocumentReading
     [JsonPropertyName("idNumber")] public string? IdNumber { get; set; }
     [JsonPropertyName("registrationNumber")] public string? RegistrationNumber { get; set; }
     [JsonPropertyName("taxNumber")] public string? TaxNumber { get; set; }
+    /// <summary>A student, staff or membership number printed on a card.</summary>
+    [JsonPropertyName("cardNumber")] public string? CardNumber { get; set; }
     [JsonPropertyName("address")] public string? Address { get; set; }
     [JsonPropertyName("issueDate")] public string? IssueDate { get; set; }
     [JsonPropertyName("expiryDate")] public string? ExpiryDate { get; set; }
@@ -41,7 +43,9 @@ public sealed record DocumentProfile(
     /// <summary>The expiry date someone typed when uploading (driver documents).</summary>
     DateOnly? EnteredExpiry = null,
     /// <summary>The VAT number on the profile, compared with a SARS registration document.</summary>
-    string? VatNumber = null);
+    string? VatNumber = null,
+    /// <summary>The student number the student entered, compared with their student card.</summary>
+    string? CardNumber = null);
 
 public sealed record DocumentFinding(string Label, string Status, string Detail);
 
@@ -60,7 +64,8 @@ public static class DocumentRules
 
     /// <summary>How each document type is checked.</summary>
     private sealed record Rule(string Description, Holder Holder, bool HasIdNumber = false, bool HasRegistration = false,
-        bool MustExpire = false, int? MaxAgeMonths = null, bool HasAddress = false, bool HasTaxNumber = false);
+        bool MustExpire = false, int? MaxAgeMonths = null, bool HasAddress = false, bool HasTaxNumber = false,
+        bool HasCardNumber = false, bool HasInstitution = false);
 
     private static Rule RuleFor(string docType) => docType switch
     {
@@ -74,6 +79,8 @@ public static class DocumentRules
         "business_permit" => new("a municipal business or trading permit/licence", Holder.Either, HasAddress: true),
         "health_certificate" or "health_cert" => new("a health certificate / certificate of acceptability for food premises", Holder.Either, HasAddress: true),
         "lease" => new("a lease or rental agreement for the shop premises", Holder.Either, HasAddress: true),
+        "student_card" => new("a student card from a South African university, college or TVET", Holder.Person,
+            HasCardNumber: true, HasInstitution: true),
         "licence" => new("a South African driving licence card", Holder.Person, MustExpire: true),
         "prdp" => new("a professional driving permit (PrDP)", Holder.Person, MustExpire: true),
         _ => new("the requested document", Holder.Either),
@@ -154,6 +161,27 @@ public static class DocumentRules
             else
                 Add("Tax number", "pass", IsVatNumber(tax) && vat is not null ? "VAT number matches the profile." : $"{tax} (no matching number on the profile to compare)");
             number = tax ?? number;
+        }
+        if (rule.HasCardNumber)
+        {
+            var onCard = Alphanumeric(r.CardNumber);
+            var typedIn = Alphanumeric(p.CardNumber);
+            if (onCard.Length == 0)
+                Add("Student number", "warn", "No student number could be read on the card.");
+            else if (typedIn.Length > 0 && onCard != typedIn)
+                Add("Student number", "fail", $"The card shows student number {r.CardNumber}, but {p.CardNumber} was entered.");
+            else
+                Add("Student number", "pass", typedIn.Length == 0 ? $"{r.CardNumber} (none entered to compare)" : "Matches the number entered.");
+        }
+        if (rule.HasInstitution && p.BusinessNames.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) is { } campus)
+        {
+            var institution = r.BusinessName ?? r.Issuer;
+            if (string.IsNullOrWhiteSpace(institution))
+                Add("Institution", "warn", "The university or college couldn't be read on the card.");
+            else if (!NamesMatch(institution, campus, business: true) && !NamesMatch(campus, institution, business: true))
+                Add("Institution", "warn", $"The card is from {institution}, but the student chose {campus}.");
+            else
+                Add("Institution", "pass", institution);
         }
         if (number is not null && numberUsedBy is not null)
             Add("Used elsewhere", "fail", $"This {(rule.HasIdNumber ? "ID" : rule.HasTaxNumber ? "tax" : "registration")} number is already on the documents of another account ({numberUsedBy}).");
@@ -269,6 +297,9 @@ public static class DocumentRules
 
     /// <summary>VAT numbers start with 4; income tax reference numbers start with 0, 1, 2, 3 or 9.</summary>
     private static bool IsVatNumber(string tax) => tax.StartsWith('4');
+
+    private static string Alphanumeric(string? value) =>
+        new string((value ?? "").Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     private static string Mask(string id) => id.Length > 6 ? id[..6] + new string('*', id.Length - 6) : id;
 

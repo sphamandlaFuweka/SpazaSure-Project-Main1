@@ -6,6 +6,7 @@ import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/features/cart/screens/cart_screen.dart';
 import 'package:spazasure_app/features/customer/screens/bulk_address_screen.dart';
 import 'package:spazasure_app/features/customer/screens/customer_subscription_screen.dart';
+import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 import 'package:spazasure_app/features/marketplace/screens/marketplace_screen.dart';
 import 'package:spazasure_app/features/orders/screens/orders_screen.dart';
 import 'package:spazasure_app/providers/cart_provider.dart';
@@ -68,6 +69,18 @@ class _BulkShopScreenState extends State<BulkShopScreen> {
   }
 
   Future<void> _editAddress() async {
+    // Students' orders go to their residence; they change it on the student screen
+    if (_account?.deliversToResidence == true) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const StudentScreen()),
+      );
+      if (!mounted) return;
+      context.read<CartProvider>().clear();
+      setState(() => _catalogueLoaded = false);
+      await _load();
+      return;
+    }
     final saved = await Navigator.push<BulkAddress>(
       context,
       MaterialPageRoute(
@@ -177,7 +190,9 @@ class _BulkShopScreenState extends State<BulkShopScreen> {
                     ),
                   ),
                   Text(
-                    'Minimum R${account.minOrderAmount.toStringAsFixed(0)} per supplier · delivery or collection',
+                    account.deliversToResidence
+                        ? 'Delivered to your res · minimum R${account.minOrderAmount.toStringAsFixed(0)} per supplier'
+                        : 'Minimum R${account.minOrderAmount.toStringAsFixed(0)} per supplier · delivery or collection',
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.textSecondary,
                     ),

@@ -29,7 +29,9 @@ public sealed class CustomerBulkAccountController(SpazaSureDbContext db) : Contr
         {
             isBulkActive = await BulkBuying.IsActiveAsync(db, UserId, ct),
             monthlyPrice = PaystackFeeCalculator.GrossUp(BulkBuying.MonthlyPrice),
-            minOrderAmount = rules.BulkBuyerMinOrderAmount,
+            minOrderAmount = account?.ResidenceId is not null ? rules.StudentMinOrderAmount : rules.BulkBuyerMinOrderAmount,
+            // Approved students' orders go to their residence; they change it in their student profile
+            deliversToResidence = account?.ResidenceId is not null,
             address = account is null ? null : ToDto(account),
         }));
     }
@@ -58,6 +60,8 @@ public sealed class CustomerBulkAccountController(SpazaSureDbContext db) : Contr
             return Conflict(ApiResponse.Fail("This account already has a spaza shop."));
 
         var account = await BulkBuying.BuyerAccountAsync(db, UserId, tracked: true, ct);
+        if (account?.ResidenceId is not null)
+            return Conflict(ApiResponse.Fail("Your orders go to your residence. To change it, edit your student profile."));
         if (account is null)
         {
             account = new SpazaShop { UserId = UserId, AccountType = ShopAccountTypes.BulkBuyer, Status = "active" };

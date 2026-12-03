@@ -83,6 +83,56 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
         await TellAsync(result.Value, rejected, s.UserId, s.CompanyName, doc.DocType, doc.Id);
     }
 
+    /// <summary>
+    /// A student card: a clear match (name, student number, institution, in date) approves the
+    /// student straight away; an expired card is rejected; anything else waits for an admin.
+    /// </summary>
+    public async Task CheckStudentCardAsync(Guid studentProfileId, byte[] file, string fileName)
+    {
+        var student = await db.StudentProfiles.Include(s => s.User).ThenInclude(u => u.CustomerProfile)
+            .FirstOrDefaultAsync(s => s.Id == studentProfileId);
+        if (student?.CardUrl is null) return;
+        var url = student.CardUrl;
+        var p = student.User.CustomerProfile;
+        var name = string.Join(" ", new[] { p?.FirstName, p?.LastName }.Where(n => !string.IsNullOrWhiteSpace(n)));
+        var profile = new DocumentProfile("student_card", Label("student_card"),
+            name.Length > 0 ? [name] : [], [student.Campus], CardNumber: student.StudentNumber);
+
+        var result = await RunAsync(profile, file, fileName, _ => Task.FromResult<(string?, string?)>((null, null)));
+        if (result is null) return;
+        await db.Entry(student).ReloadAsync();
+        if (student.CardUrl != url || student.Status == "approved") return;
+
+        Apply(result.Value, student);
+        string? message = null;
+        if (result.Value.Verdict is { Status: "passed" })
+        {
+            student.Status = "approved";
+            student.ReviewedAt = DateTime.UtcNow;
+            student.ReviewNote = "Approved automatically: the card matches.";
+            message = "You're verified as a student. Your orders now go to your residence on its delivery day.";
+        }
+        else if (result.Value.Verdict is { Expired: true } expired)
+        {
+            student.Status = "rejected";
+            student.ReviewNote = expired.Summary;
+            message = $"We couldn't verify your student card: {expired.Summary} Upload a current card.";
+        }
+        await StudentResidences.ApplyAsync(db, student);
+        await db.SaveChangesAsync();
+
+        if (message is not null)
+            events.PublishNotification(
+                supplierId: student.UserId.ToString(), type: "account",
+                title: student.Status == "approved" ? "Student account verified" : "Student card not accepted",
+                message: message, priority: "high", referenceId: student.Id.ToString(),
+                routingKey: student.Status == "approved" ? "account.verified" : "compliance.rejected");
+        else
+            await AdminAlerts.NotifyAdminsAsync(db, events, "compliance", "Student card to review",
+                $"{(name.Length > 0 ? name : "A student")} at {student.Campus}: {result.Value.Verdict?.Summary ?? result.Value.Unavailable}",
+                student.Id.ToString());
+    }
+
     /// <summary>Driver documents are uploaded by admins, so the result is shown on the Drivers page rather than sent to anyone.</summary>
     public async Task CheckDriverDocumentAsync(Guid documentId, byte[] file, string fileName)
     {
@@ -218,6 +268,7 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
         "product_license" => "product licence",
         "licence" => "driving licence",
         "prdp" => "professional driving permit",
+        "student_card" => "student card",
         _ => docType.Replace('_', ' '),
     };
 }

@@ -110,8 +110,18 @@ public class ShopOrdersController(
             };
         }).ToList();
 
+        var residence = shop.ResidenceId is { } residenceId
+            ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId) : null;
+        var residenceDate = residence is null ? (DateOnly?)null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
         return Ok(ApiResponse<object>.Ok(new
         {
+            // A student's order: which residence delivery run it joins
+            ResidenceDelivery = residence is null ? null : new
+            {
+                Residence = residence.Name,
+                Date = residenceDate,
+                OrderBy = StudentResidences.CutoffText(residence, residenceDate!.Value),
+            },
             Suppliers = suppliers,
             UnavailableProductIds = missing,
             DeliveryFeeTotal = suppliers.Sum(s => s.DeliveryFee ?? 0m),
@@ -176,6 +186,10 @@ public class ShopOrdersController(
         var isWallet = paymentMethod == ShopWallet.PaymentMethod;
         if (isCashOnDelivery && !rules.CashOnDeliveryEnabled)
             return BadRequest(ApiResponse.Fail("Cash on delivery is not available right now. Please pay with Paystack."));
+        // Students' orders join their residence's next delivery run
+        var residence = shop.ResidenceId is { } residenceId
+            ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId) : null;
+        DateOnly? residenceDate = residence is null ? null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
         var createdOrders = new List<Order>();
         var newCodes = new HashSet<string>();
         var checkoutId = Guid.NewGuid();
@@ -246,6 +260,8 @@ public class ShopOrdersController(
                 DeliveryLongitude = deliversToShop ? shop.Longitude : null,
                 DeliveryDistanceKm = from.DistanceKm is { } km ? Math.Round((decimal)km, 2) : null,
                 SupplierBranchId = from.From!.BranchId,
+                ResidenceId = residence?.Id,
+                ResidenceDeliveryDate = residenceDate,
                 // The code the shop shows the driver on arrival; unique across all orders
                 DeliveryCode = req.DeliveryType == "pickup" ? null : await OrderDeliveryCodes.NewAsync(db, newCodes),
                 Subtotal = subtotal,

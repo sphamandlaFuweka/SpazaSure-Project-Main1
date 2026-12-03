@@ -40,17 +40,22 @@ class BulkAccount {
   final double minOrderAmount;
   final BulkAddress? address;
 
+  /// A verified student: orders go to their residence, changed in the student screen.
+  final bool deliversToResidence;
+
   const BulkAccount({
     required this.isBulkActive,
     required this.monthlyPrice,
     required this.minOrderAmount,
     this.address,
+    this.deliversToResidence = false,
   });
 
   factory BulkAccount.fromJson(Map<String, dynamic> j) => BulkAccount(
     isBulkActive: j['isBulkActive'] == true,
     monthlyPrice: (j['monthlyPrice'] as num?)?.toDouble() ?? 150,
     minOrderAmount: (j['minOrderAmount'] as num?)?.toDouble() ?? 1000,
+    deliversToResidence: j['deliversToResidence'] == true,
     address: j['address'] is Map<String, dynamic>
         ? BulkAddress.fromJson(j['address'] as Map<String, dynamic>)
         : null,
