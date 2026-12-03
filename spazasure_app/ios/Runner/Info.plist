@@ -18,6 +18,10 @@
 	<string>SpazaSure</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The identity check may record a short video selfie to confirm it is really you.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SpazaSure needs camera access to scan product barcodes and QR codes for verification.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
