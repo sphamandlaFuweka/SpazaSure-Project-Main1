@@ -28,13 +28,52 @@ class CheckoutQuote {
   final bool canCheckout;
   final List<SupplierQuote> suppliers;
 
+  /// A verified student's order: e.g. "Res A on Friday 5 Dec (order by Thursday 18:00)".
+  final String? residenceDelivery;
+
   const CheckoutQuote({
     required this.deliveryFeeTotal,
     required this.canCheckout,
     required this.suppliers,
+    this.residenceDelivery,
   });
 
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  static const _days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static String? _residence(Object? json) {
+    if (json is! Map) return null;
+    final date = DateTime.tryParse(json['date']?.toString() ?? '');
+    final when = date == null
+        ? ''
+        : ' on ${_days[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+    final by = json['orderBy']?.toString();
+    return '${json['residence']}$when${by == null ? '' : ' (order by $by)'}';
+  }
+
   factory CheckoutQuote.fromJson(Map<String, dynamic> json) => CheckoutQuote(
+    residenceDelivery: _residence(json['residenceDelivery']),
     deliveryFeeTotal: (json['deliveryFeeTotal'] as num?)?.toDouble() ?? 0,
     canCheckout: json['canCheckout'] != false,
     suppliers: (json['suppliers'] as List<dynamic>? ?? const [])

@@ -194,6 +194,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           _sectionTitle('Deliver to'),
           _addressCard(),
+          // A student's order goes with their residence's delivery run
+          if (quote?.residenceDelivery != null) ...[
+            const SizedBox(height: 8),
+            _card(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.school_rounded, color: AppColors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Res delivery: ${quote!.residenceDelivery}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _deliveryChoices(cart),
           if (quote != null &&

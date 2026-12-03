@@ -271,7 +271,7 @@ class _StudentScreenState extends State<StudentScreen> {
       (
         Icons.savings_rounded,
         'Order from R${min.toStringAsFixed(0)}',
-        'A much lower minimum than other bulk orders, just for students.',
+        'A much lower minimum than other bulk orders, just for students. Ordering uses the monthly Bulk Buyer plan.',
       ),
       (
         Icons.event_available_rounded,
@@ -281,7 +281,7 @@ class _StudentScreenState extends State<StudentScreen> {
       (
         Icons.groups_rounded,
         'Res deals',
-        'Group up with your res for bigger discounts, from a single item.',
+        'Group up with your res for bigger discounts, from a single item. No plan needed.',
       ),
     ];
     return Column(
