@@ -35,6 +35,9 @@ class AppBottomNav extends StatelessWidget {
     this.centerIndex,
   });
 
+  /// Room left in the middle of the bar for the raised centre button.
+  static const double _centerGap = 76;
+
   @override
   Widget build(BuildContext context) => SafeArea(
     minimum: const EdgeInsets.only(bottom: 10),
@@ -60,16 +63,41 @@ class AppBottomNav extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < items.length; i++)
-                    Expanded(
-                      child: i == centerIndex
-                          ? const SizedBox.shrink()
-                          : _item(i, items[i]),
+              child: centerIndex == null
+                  ? Row(
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          Expanded(child: _item(i, items[i])),
+                      ],
+                    )
+                  // The raised button sits in the middle of the bar, so the tabs
+                  // before and after it each share half of what's left. With an
+                  // uneven split (e.g. 2 and 3) no tab ends up under the button.
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < centerIndex!; i++)
+                                Expanded(child: _item(i, items[i])),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: _centerGap),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (
+                                var i = centerIndex! + 1;
+                                i < items.length;
+                                i++
+                              )
+                                Expanded(child: _item(i, items[i])),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
             ),
             if (centerIndex != null) _centerButton(centerIndex!),
           ],
@@ -107,14 +135,17 @@ class AppBottomNav extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.caption.copyWith(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+              // Shrinks a little on narrow tabs instead of cutting the word off
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  style: AppTextStyles.caption.copyWith(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
