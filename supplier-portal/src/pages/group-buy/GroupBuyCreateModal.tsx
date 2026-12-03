@@ -3,8 +3,8 @@ import toast from 'react-hot-toast';
 import { ImagePlus, Loader2, MapPin, Plus, Trash2, X } from 'lucide-react';
 import { Modal } from '../../components/ui';
 import {
-  adminGroupBuyApi, adminProductsApi, adminSuppliersApi, resolveUploadUrl,
-  type SupplierBranchOptions, type SupplierProductOption,
+  adminGroupBuyApi, adminProductsApi, adminSuppliersApi, adminStudentsApi, resolveUploadUrl,
+  type Residence, type SupplierBranchOptions, type SupplierProductOption,
 } from '../../services/api';
 import type { GroupBuy, Product } from '../../types';
 
@@ -49,6 +49,13 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
   const [lines, setLines] = useState<Line[]>(
     editing?.products.map((p) => ({ productId: p.productId, targetQty: p.targetQty, discountPct: p.discountPct })) ?? [blankLine]);
   const [busy, setBusy] = useState(false);
+  // A res deal: for the verified students of one residence (only when creating)
+  const [residenceId, setResidenceId] = useState('');
+  const [residences, setResidences] = useState<Residence[]>([]);
+  useEffect(() => {
+    if (editing) return;
+    adminStudentsApi.residences().then((list) => setResidences(list.map((x) => x.residence).filter((r) => r.isActive))).catch(() => {});
+  }, [editing]);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   /** The deal's current poster when editing; cleared to remove it */
@@ -170,6 +177,7 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
           supplierBranchIds: branchIds,
           includeHeadOffice: headOffice,
           areaRadiusKm: radiusKm,
+          residenceId: residenceId || undefined,
         });
         toast.success(res?.message ?? 'Offer sent to the supplier');
       }
@@ -244,6 +252,19 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
             </p>
             {places && places.branches.length === 0 && (
               <p className="text-[11px] text-gray-400">This supplier hasn't added any branches, so the campaign runs from their head office.</p>
+            )}
+            {!editing && residences.length > 0 && (
+              <div>
+                <label className="label">Res deal (optional)</label>
+                <select className="input" value={residenceId} onChange={(e) => setResidenceId(e.target.value)}>
+                  <option value="">No: a deal for shops</option>
+                  {residences.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.campus}</option>)}
+                </select>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  A res deal is only for verified students living there: they can take a single item, pay a small flat
+                  delivery fee, and it's delivered with the residence's next run. The residence must be inside the area above.
+                </p>
+              </div>
             )}
           </div>
         )}

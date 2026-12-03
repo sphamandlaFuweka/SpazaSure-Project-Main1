@@ -2373,4 +2373,11 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261202230714_AddStudentResidences', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Res deals: group buys for the verified students of one residence
+ALTER TABLE group_buys ADD COLUMN IF NOT EXISTS residence_id uuid;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203010439_AddResDeals', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

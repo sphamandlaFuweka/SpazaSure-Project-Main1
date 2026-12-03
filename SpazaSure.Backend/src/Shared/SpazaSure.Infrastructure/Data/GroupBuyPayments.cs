@@ -52,26 +52,29 @@ public static class GroupBuyPayments
             .Sum(i => i.Quantity);
 
     /// <summary>The least a shop may take of one product: the product's own minimum, unless less than that is left.</summary>
-    public static int MinimumFor(GroupBuyProduct product, int remaining) =>
-        Math.Min(remaining, Math.Max(1, product.Product.MinOrderQty));
+    public static int MinimumFor(GroupBuyProduct product, int remaining, DealTerms? terms = null) =>
+        // Students in a res deal can take a single item
+        Math.Min(remaining, terms?.IsResDeal == true ? 1 : Math.Max(1, product.Product.MinOrderQty));
 
     /// <summary>
     /// The fewest items a shop must buy in total: <see cref="MinPerShop"/>, or everything the open
     /// products still need when that is less, so the last shop can still complete the targets.
     /// </summary>
-    public static int MinimumTotal(GroupBuy groupBuy, DateTime now, Guid? exceptParticipantId = null) =>
-        Math.Min(MinPerShop, groupBuy.Products
+    public static int MinimumTotal(GroupBuy groupBuy, DateTime now, Guid? exceptParticipantId = null, DealTerms? terms = null) =>
+        Math.Min(terms?.MinItemsPerBuyer ?? MinPerShop, groupBuy.Products
             .Where(p => p.Status is "active" or "qualified")
             .Sum(p => Remaining(groupBuy, p, now, exceptParticipantId)));
 
     /// <summary>Why a shop can't buy this many items in total, or null when it can.</summary>
-    public static string? TotalProblem(GroupBuy groupBuy, int totalQuantity, DateTime now, Guid? exceptParticipantId = null)
+    public static string? TotalProblem(GroupBuy groupBuy, int totalQuantity, DateTime now, Guid? exceptParticipantId = null, DealTerms? terms = null)
     {
-        var minimum = MinimumTotal(groupBuy, now, exceptParticipantId);
+        var perBuyer = terms?.MinItemsPerBuyer ?? MinPerShop;
+        var minimum = MinimumTotal(groupBuy, now, exceptParticipantId, terms);
         if (totalQuantity >= minimum) return null;
-        return minimum < MinPerShop
+        return minimum < perBuyer
             ? $"Only {minimum} items are left in this group buy, so take all {minimum} to complete it."
-            : $"Buy at least {MinPerShop} items in total. You can mix products, for example 3 of one and 7 of another.";
+            : perBuyer <= 1 ? "Choose at least one item."
+            : $"Buy at least {perBuyer} items in total. You can mix products, for example 3 of one and 7 of another.";
     }
 
     /// <summary>Shops in the deal: joined, already ordered, or paying now.</summary>
@@ -86,36 +89,38 @@ public static class GroupBuyPayments
     public static string? RoomProblem(
         GroupBuy groupBuy, PlatformRules rules, int totalQuantity, decimal itemsTotal, DateTime now, Guid? exceptParticipantId = null)
     {
-        var othersNeeded = rules.GroupBuyMinShops - ShopsIn(groupBuy, now, exceptParticipantId) - 1;
+        var terms = DealTerms.For(groupBuy, rules);
+        var othersNeeded = terms.MinBuyers - ShopsIn(groupBuy, now, exceptParticipantId) - 1;
         if (othersNeeded <= 0) return null;
         var open = groupBuy.Products.Where(p => p.Status is "active" or "qualified").ToList();
         var itemsLeft = open.Sum(p => Remaining(groupBuy, p, now, exceptParticipantId)) - totalQuantity;
         var valueLeft = open.Sum(p => Remaining(groupBuy, p, now, exceptParticipantId) * ShopPricing.ShopPrice(p.DiscountPrice, rules)) - itemsTotal;
-        if (itemsLeft >= othersNeeded * MinPerShop && valueLeft >= othersNeeded * rules.MinOrderAmount) return null;
-        return $"This deal needs at least {rules.GroupBuyMinShops} shops, so leave room for {othersNeeded} more. Choose fewer items.";
+        if (itemsLeft >= othersNeeded * terms.MinItemsPerBuyer && valueLeft >= othersNeeded * terms.MinOrderAmount) return null;
+        return $"This deal needs at least {terms.MinBuyers} {terms.Buyers}, so leave room for {othersNeeded} more. Choose fewer items.";
     }
 
     /// <summary>Why the deal's targets are too small to share between the minimum number of shops, or null.</summary>
     public static string? SizeProblem(GroupBuy groupBuy, PlatformRules rules)
     {
-        var shops = rules.GroupBuyMinShops;
+        var terms = DealTerms.For(groupBuy, rules);
+        var (buyers, perBuyer, minOrder, who) = (terms.MinBuyers, terms.MinItemsPerBuyer, terms.MinOrderAmount, terms.Buyers);
         var items = groupBuy.Products.Sum(p => p.TargetQty);
-        if (items < shops * MinPerShop)
-            return $"A deal needs at least {shops} shops buying {MinPerShop} items each, so its targets must add up to {shops * MinPerShop} items. This one has {items}.";
+        if (items < buyers * perBuyer)
+            return $"A deal needs at least {buyers} {who} buying {perBuyer} items each, so its targets must add up to {buyers * perBuyer} items. This one has {items}.";
         var value = groupBuy.Products.Sum(p => p.TargetQty * ShopPricing.ShopPrice(p.DiscountPrice, rules));
-        if (value < shops * rules.MinOrderAmount)
-            return $"A deal needs at least {shops} shops spending R{rules.MinOrderAmount:N0} each, so its targets must be worth R{shops * rules.MinOrderAmount:N0} at the group price. This one is worth R{value:N0}.";
+        if (value < buyers * minOrder)
+            return $"A deal needs at least {buyers} {who} spending R{minOrder:N0} each, so its targets must be worth R{buyers * minOrder:N0} at the group price. This one is worth R{value:N0}.";
         return null;
     }
 
     /// <summary>Why a shop can't take this quantity, or null when it can.</summary>
-    public static string? QuantityProblem(GroupBuy groupBuy, GroupBuyProduct product, int quantity, DateTime now, Guid? exceptParticipantId = null)
+    public static string? QuantityProblem(GroupBuy groupBuy, GroupBuyProduct product, int quantity, DateTime now, Guid? exceptParticipantId = null, DealTerms? terms = null)
     {
         var name = product.Product.Name;
         var remaining = Remaining(groupBuy, product, now, exceptParticipantId);
         if (remaining <= 0) return $"'{name}' has already reached its target.";
         if (quantity > remaining) return $"Only {remaining} more of '{name}' are needed to reach the target.";
-        var minimum = MinimumFor(product, remaining);
+        var minimum = MinimumFor(product, remaining, terms);
         if (quantity < minimum) return $"The minimum for '{name}' is {minimum}.";
         return null;
     }

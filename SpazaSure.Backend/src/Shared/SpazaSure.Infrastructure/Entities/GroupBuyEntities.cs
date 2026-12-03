@@ -43,6 +43,8 @@ public class GroupBuy : BaseEntity
     public Guid? ApprovedByUserId { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public string? RejectionNote { get; set; }
+    /// <summary>A res deal: only verified students living in this residence can see and join it.</summary>
+    public Guid? ResidenceId { get; set; }
 
     /// <summary>
     /// The branch (warehouse) that supplies this campaign; null when it ships from the head office.

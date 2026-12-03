@@ -1105,6 +1105,10 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("rejection_note");
 
+                    b.Property<Guid?>("ResidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("residence_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")

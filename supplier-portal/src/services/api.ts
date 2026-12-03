@@ -1234,6 +1234,10 @@ export interface PlatformRules {
   /** Smallest order (R, products only) a shop may place with one supplier, group buys included. 0 = no minimum. */
   minOrderAmount: number;
   groupBuyMinShops: number;
+  /** Students that must join a res deal before the supplier can accept it. */
+  resDealMinStudents: number;
+  /** The flat delivery fee each student pays in a res deal. */
+  resDealDeliveryFee: number;
   /** Bulk Buyer shoppers pay the shop price plus this % */
   bulkBuyerMarkupPercent: number;
   /** Smallest order (R, products only) a Bulk Buyer shopper may place with one supplier. 0 = no minimum. */

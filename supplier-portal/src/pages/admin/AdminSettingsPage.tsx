@@ -485,6 +485,22 @@ export default function AdminSettingsPage() {
                   onChange={(e) => setRules({ ...rules, groupBuyMinShops: e.target.value === '' ? 1 : Number(e.target.value) })} />
                 <p className="text-xs text-ink-3 mt-1.5">A supplier can only accept a group buy once this many shops have joined. Each shop still buys at least 10 items and meets the minimum order. No single shop can fill a deal alone.</p>
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label" htmlFor="resDealMinStudents">Minimum students per res deal</label>
+                  <input id="resDealMinStudents" type="number" min="1" max="500" step="1" className="input"
+                    value={rules.resDealMinStudents}
+                    onChange={(e) => setRules({ ...rules, resDealMinStudents: e.target.value === '' ? 1 : Number(e.target.value) })} />
+                  <p className="text-xs text-ink-3 mt-1.5">Students that must join a res deal before the supplier can accept it. Each student can take a single item.</p>
+                </div>
+                <div>
+                  <label className="label" htmlFor="resDealDeliveryFee">Res deal delivery fee per student (R)</label>
+                  <input id="resDealDeliveryFee" type="number" min="0" max="1000" step="1" className="input"
+                    value={rules.resDealDeliveryFee}
+                    onChange={(e) => setRules({ ...rules, resDealDeliveryFee: e.target.value === '' ? 0 : Number(e.target.value) })} />
+                  <p className="text-xs text-ink-3 mt-1.5">Everything goes to the residence in one trip, so each student pays this small flat fee.</p>
+                </div>
+              </div>
               <div className="rounded-2xl border-2 border-brand-blue-light bg-surface p-4 space-y-4">
                 <div>
                   <p className="text-sm font-bold text-gray-900">Direct deposit account</p>

@@ -51,6 +51,10 @@ public sealed record PlatformRules
     public decimal MinOrderAmount { get; init; } = 2000m;
     /// <summary>Fewest shops a group buy must have before the supplier can accept it.</summary>
     public int GroupBuyMinShops { get; init; } = 3;
+    /// <summary>Students that must join a res deal before the supplier can accept it.</summary>
+    public int ResDealMinStudents { get; init; } = 5;
+    /// <summary>What each student pays for delivery in a res deal: it all goes to the residence in one trip.</summary>
+    public decimal ResDealDeliveryFee { get; init; } = 10m;
     /// <summary>
     /// Bulk Buyer shoppers pay the shop price plus this % (so spaza shops keep a price advantage).
     /// SpazaSure keeps the difference, like its platform fee.
@@ -84,6 +88,8 @@ public sealed record PlatformRules
         if (CashOnDeliveryMaxOrderTotal is < 0 or > 1000000) return "Cash on delivery limit must be between R0 and R1,000,000.";
         if (MinOrderAmount is < 0 or > 1000000) return "Minimum order must be between R0 and R1,000,000.";
         if (GroupBuyMinShops is < 1 or > 100) return "Group buy minimum shops must be between 1 and 100.";
+        if (ResDealMinStudents is < 1 or > 500) return "Res deal minimum students must be between 1 and 500.";
+        if (ResDealDeliveryFee is < 0 or > 1000) return "Res deal delivery fee must be between R0 and R1,000.";
         if (BulkBuyerMarkupPercent is < 0 or > 50) return "Bulk Buyer markup must be between 0% and 50%.";
         if (BulkBuyerMinOrderAmount is < 0 or > 1000000) return "Bulk Buyer minimum order must be between R0 and R1,000,000.";
         if (StudentMinOrderAmount is < 0 or > 1000000) return "Student minimum order must be between R0 and R1,000,000.";
@@ -119,6 +125,8 @@ public static class PlatformSettingsStore
     public const string CashOnDeliveryMaxOrderTotalKey = "cash_on_delivery_max_order_total";
     public const string MinOrderAmountKey = "min_order_amount";
     public const string GroupBuyMinShopsKey = "group_buy_min_shops";
+    public const string ResDealMinStudentsKey = "res_deal_min_students";
+    public const string ResDealDeliveryFeeKey = "res_deal_delivery_fee";
     public const string BulkBuyerMarkupPercentKey = "bulk_buyer_markup_percent";
     public const string BulkBuyerMinOrderAmountKey = "bulk_buyer_min_order_amount";
     public const string StudentMinOrderAmountKey = "student_min_order_amount";
@@ -150,6 +158,8 @@ public static class PlatformSettingsStore
             CashOnDeliveryMaxOrderTotal = Dec(values, CashOnDeliveryMaxOrderTotalKey, d.CashOnDeliveryMaxOrderTotal),
             MinOrderAmount = Dec(values, MinOrderAmountKey, d.MinOrderAmount),
             GroupBuyMinShops = values.TryGetValue(GroupBuyMinShopsKey, out var minShops) && int.TryParse(minShops, NumberStyles.Integer, CultureInfo.InvariantCulture, out var shops) ? shops : d.GroupBuyMinShops,
+            ResDealMinStudents = values.TryGetValue(ResDealMinStudentsKey, out var minStudents) && int.TryParse(minStudents, NumberStyles.Integer, CultureInfo.InvariantCulture, out var students) ? students : d.ResDealMinStudents,
+            ResDealDeliveryFee = Dec(values, ResDealDeliveryFeeKey, d.ResDealDeliveryFee),
             BulkBuyerMarkupPercent = Dec(values, BulkBuyerMarkupPercentKey, d.BulkBuyerMarkupPercent),
             BulkBuyerMinOrderAmount = Dec(values, BulkBuyerMinOrderAmountKey, d.BulkBuyerMinOrderAmount),
             StudentMinOrderAmount = Dec(values, StudentMinOrderAmountKey, d.StudentMinOrderAmount),
@@ -181,6 +191,8 @@ public static class PlatformSettingsStore
             [CashOnDeliveryMaxOrderTotalKey] = Fmt(rules.CashOnDeliveryMaxOrderTotal),
             [MinOrderAmountKey] = Fmt(rules.MinOrderAmount),
             [GroupBuyMinShopsKey] = rules.GroupBuyMinShops.ToString(CultureInfo.InvariantCulture),
+            [ResDealMinStudentsKey] = rules.ResDealMinStudents.ToString(CultureInfo.InvariantCulture),
+            [ResDealDeliveryFeeKey] = Fmt(rules.ResDealDeliveryFee),
             [BulkBuyerMarkupPercentKey] = Fmt(rules.BulkBuyerMarkupPercent),
             [BulkBuyerMinOrderAmountKey] = Fmt(rules.BulkBuyerMinOrderAmount),
             [StudentMinOrderAmountKey] = Fmt(rules.StudentMinOrderAmount),

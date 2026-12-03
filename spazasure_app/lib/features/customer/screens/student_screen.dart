@@ -4,6 +4,7 @@ import 'package:spazasure_app/core/constants/app_colors.dart';
 import 'package:spazasure_app/core/constants/app_text_styles.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/features/customer/screens/bulk_shop_screen.dart';
+import 'package:spazasure_app/features/customer/screens/res_deals_screen.dart';
 import 'package:spazasure_app/services/api_service.dart';
 import 'package:spazasure_app/services/student_service.dart';
 
@@ -279,8 +280,8 @@ class _StudentScreenState extends State<StudentScreen> {
       ),
       (
         Icons.groups_rounded,
-        'Res deals (coming soon)',
-        'Group up with your res for bigger discounts.',
+        'Res deals',
+        'Group up with your res for bigger discounts, from a single item.',
       ),
     ];
     return Column(
@@ -366,6 +367,19 @@ class _StudentScreenState extends State<StudentScreen> {
                 ),
               ],
             ),
+            if (r != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ResDealsScreen(residenceName: r.name),
+                  ),
+                ),
+                icon: const Icon(Icons.local_offer_rounded),
+                label: Text('${r.name} deals'),
+              ),
+            ],
           ],
         ),
       ),

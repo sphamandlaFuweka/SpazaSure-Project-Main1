@@ -26,7 +26,9 @@ public record NewGroupBuyRequest(
     // Several places at once: the deal is open within AreaRadiusKm of each, and every shop is
     // served by its nearest. When given, these replace SupplierBranchId.
     List<Guid>? SupplierBranchIds = null,
-    bool IncludeHeadOffice = false);
+    bool IncludeHeadOffice = false,
+    // A res deal: only verified students living in this residence see and join it
+    Guid? ResidenceId = null);
 
 public record RejectGroupBuyRequest(string? Note);
 
@@ -88,6 +90,17 @@ internal static class GroupBuyFactory
             AreaRadiusKm = Math.Round(radius, 1),
         };
         foreach (var place in places) groupBuy.Branches.Add(NewPlace(place));
+
+        if (req.ResidenceId is { } residenceId)
+        {
+            var residence = await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId && r.IsActive);
+            if (residence is null) return (null, "Choose an active residence for the res deal.");
+            // The residence must be inside the deal's area, or its students couldn't join
+            var probe = new SpazaShop { Latitude = residence.Latitude, Longitude = residence.Longitude, City = residence.City, Province = residence.Province };
+            if (!GroupBuyArea.Contains(groupBuy, probe, 0m))
+                return (null, $"{residence.Name} is outside this deal's area. Choose a branch closer to it or a bigger area radius.");
+            groupBuy.ResidenceId = residenceId;
+        }
 
         foreach (var input in req.Products)
         {
@@ -470,8 +483,27 @@ public class AdminGroupBuyController(SpazaSureDbContext db, EventPublisher event
         await db.SaveChangesAsync();
 
         Notify(groupBuy, "Group buy is live",
-            $"'{groupBuy.Title}' is now open to shops. Accept the request once shops reach the target, then dispatch.");
-        return Ok(ApiResponse.Ok("Deal published: shops can join now."));
+            $"'{groupBuy.Title}' is now open to {(groupBuy.ResidenceId is null ? "shops" : "students")}. Accept the request once they reach the target, then dispatch.");
+        if (groupBuy.ResidenceId is { } residenceId) await NotifyStudentsAsync(groupBuy, residenceId);
+        return Ok(ApiResponse.Ok(groupBuy.ResidenceId is null ? "Deal published: shops can join now." : "Res deal published: the residence's students have been told."));
+    }
+
+    /// <summary>Tells every verified student in the residence about its new res deal (push and inbox; not SMS).</summary>
+    private async Task NotifyStudentsAsync(GroupBuy groupBuy, Guid residenceId)
+    {
+        var residence = await db.Residences.AsNoTracking().Where(r => r.Id == residenceId).Select(r => r.Name).FirstOrDefaultAsync();
+        var students = await db.StudentProfiles.AsNoTracking()
+            .Where(s => s.ResidenceId == residenceId && s.Status == "approved").Select(s => s.UserId).ToListAsync();
+        var best = groupBuy.Products.Count == 0 ? 0 : groupBuy.Products.Max(p => p.DiscountPct);
+        foreach (var userId in students)
+            events.PublishNotification(
+                supplierId: userId.ToString(),
+                type: "group_buy",
+                title: $"New {residence} deal: up to {best}% off",
+                message: $"'{groupBuy.Title}': the more of your res joins, the sooner it's on. Delivered with your res's next delivery.",
+                priority: "normal",
+                referenceId: groupBuy.Id.ToString(),
+                routingKey: "notification.group_buy");
     }
 
     private void NotifyOffer(Guid supplierUserId, GroupBuy groupBuy) =>

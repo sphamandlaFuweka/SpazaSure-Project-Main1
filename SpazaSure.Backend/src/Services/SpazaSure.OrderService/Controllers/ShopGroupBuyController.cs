@@ -33,7 +33,8 @@ internal static class GroupBuyResponse
     /// A group buy as shops see it: prices include SpazaSure's fee (markup, see ShopPricing).
     /// With <paramref name="shopId"/>, also how much more each product needs and what this shop paid.
     /// </summary>
-    internal static object ProjectShop(GroupBuy groupBuy, decimal markup, Guid? shopId = null, decimal minOrderAmount = 0m, int minShops = 1)
+    internal static object ProjectShop(GroupBuy groupBuy, decimal markup, Guid? shopId = null, decimal minOrderAmount = 0m, int minShops = 1,
+        DealTerms? terms = null)
     {
         var now = DateTime.UtcNow;
         var isExpired = groupBuy.ExpiresAt <= now && groupBuy.Status == "active";
@@ -63,7 +64,7 @@ internal static class GroupBuyResponse
                     p.ProductId,
                     ProductName = p.Product.Name,
                     MinOrderQty = p.Product.MinOrderQty,
-                    MinPerShop = GroupBuyPayments.MinimumFor(p, remaining),
+                    MinPerShop = GroupBuyPayments.MinimumFor(p, remaining, terms),
                     Remaining = remaining,
                     OriginalPrice = ShopPricing.ShopPrice(p.OriginalPrice, markup),
                     DiscountPrice = ShopPricing.ShopPrice(p.DiscountPrice, markup),
@@ -78,11 +79,15 @@ internal static class GroupBuyResponse
                 };
             }).ToList(),
             // The fewest items this shop must buy in total, across products
-            MinTotal = GroupBuyPayments.MinimumTotal(groupBuy, now, mine?.Id),
+            MinTotal = GroupBuyPayments.MinimumTotal(groupBuy, now, mine?.Id, terms),
             // ...and the smallest amount (R, products only), unless the shop takes everything left
             MinAmount = minOrderAmount,
             // ...and how many shops the deal needs before it can go through
             MinShops = minShops,
+            // A res deal: for the students of one residence, with a small flat delivery fee
+            IsResDeal = groupBuy.ResidenceId is not null,
+            groupBuy.ResidenceId,
+            FlatDeliveryFee = terms?.FlatDeliveryFee,
             Participants = ProjectParticipants(groupBuy),
             My = mine is null || !Counts(mine) ? null : new
             {
@@ -118,6 +123,8 @@ internal static class GroupBuyResponse
             BannerImageUrl = forSupplier ? null : groupBuy.BannerImageUrl,
             groupBuy.SupplierId,
             SupplierName = groupBuy.Supplier.CompanyName,
+            // A res deal: for the students of one residence
+            groupBuy.ResidenceId,
             CreatedByShopName = groupBuy.CreatedByShop?.ShopName ?? "",
             groupBuy.CreatedByRole,
             Area = ProjectArea(groupBuy),
@@ -214,7 +221,9 @@ internal static class GroupBuyResponse
 
 [ApiController]
 [Route("api/shop/group-buy")]
-[Authorize(Roles = "spaza_owner")]
+// Verified students join res deals (group buys for their residence) through their buyer account
+[Route("api/customer/group-buy")]
+[Authorize(Roles = "spaza_owner,customer")]
 public class ShopGroupBuyController(
     SpazaSureDbContext db,
     ILogger<ShopGroupBuyController> logger,
@@ -223,6 +232,30 @@ public class ShopGroupBuyController(
     EventPublisher events) : ControllerBase
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool IsStudent => User.IsInRole("customer");
+
+    /// <summary>
+    /// The buyer: the spaza shop, or a verified student's buyer account (which carries their
+    /// residence). Students who aren't verified, or have no residence, get a message instead.
+    /// </summary>
+    private async Task<(SpazaShop? Buyer, IActionResult? Refusal)> BuyerAsync(bool tracked = false)
+    {
+        var shops = tracked ? db.SpazaShops : db.SpazaShops.AsNoTracking();
+        if (IsStudent)
+        {
+            var account = await shops.FirstOrDefaultAsync(s => s.UserId == UserId && s.AccountType == ShopAccountTypes.BulkBuyer);
+            return account?.ResidenceId is null
+                ? (null, StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail(
+                    "Res deals are for verified students. Add your residence and student card on the Students screen.")))
+                : (account, null);
+        }
+        var shop = await shops.FirstOrDefaultAsync(s => s.UserId == UserId && s.AccountType == ShopAccountTypes.Shop);
+        return shop is null ? (null, NotFound(ApiResponse.Fail("Shop not found."))) : (shop, null);
+    }
+
+    /// <summary>Res deals are only for students of that residence; shop deals only for shops.</summary>
+    private static bool OpenTo(GroupBuy groupBuy, SpazaShop buyer) =>
+        groupBuy.ResidenceId is null ? buyer.AccountType == ShopAccountTypes.Shop : groupBuy.ResidenceId == buyer.ResidenceId;
 
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string status = "active")
@@ -233,11 +266,15 @@ public class ShopGroupBuyController(
             return BadRequest(ApiResponse.Fail(
                 "Status must be active, my, other, completed, expired, or cancelled."));
 
-        var shop = await db.SpazaShops.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync();
+        if (shop is null) return refusal!;
 
         var now = DateTime.UtcNow;
         var query = GroupBuyResponse.WithGraph(db.GroupBuys.AsNoTracking());
+        // Students see their residence's deals; shops see shop deals
+        query = shop.ResidenceId is { } residenceId && IsStudent
+            ? query.Where(g => g.ResidenceId == residenceId)
+            : query.Where(g => g.ResidenceId == null);
         // A shop is in a group buy once it has paid; an open card checkout doesn't count yet
         query = status switch
         {
@@ -260,7 +297,11 @@ public class ShopGroupBuyController(
         var campaigns = await query.OrderByDescending(g => g.CreatedAt).Take(50).ToListAsync();
         var rules = await PlatformSettingsStore.LoadAsync(db);
         var markup = ShopPricing.Markup(rules);
-        return Ok(ApiResponse<object>.Ok(campaigns.Select(g => GroupBuyResponse.ProjectShop(g, markup, shop.Id, rules.MinOrderAmount, rules.GroupBuyMinShops)).ToList()));
+        return Ok(ApiResponse<object>.Ok(campaigns.Select(g =>
+        {
+            var terms = DealTerms.For(g, rules);
+            return GroupBuyResponse.ProjectShop(g, markup, shop.Id, terms.MinOrderAmount, terms.MinBuyers, terms);
+        }).ToList()));
     }
 
     /// <summary>
@@ -297,12 +338,12 @@ public class ShopGroupBuyController(
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id)
     {
-        var shop = await db.SpazaShops.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync();
+        if (shop is null) return refusal!;
 
         var groupBuy = await GroupBuyResponse.WithGraph(db.GroupBuys.AsNoTracking())
             .FirstOrDefaultAsync(g => g.Id == id);
-        return groupBuy is null
+        return groupBuy is null || (!OpenTo(groupBuy, shop) && groupBuy.Participants.All(p => p.ShopId != shop.Id))
             ? NotFound(ApiResponse.Fail("Group buy not found."))
             : Ok(ApiResponse<object>.Ok(await ProjectAsync(groupBuy.Id, shop.Id)));
     }
@@ -311,10 +352,10 @@ public class ShopGroupBuyController(
     [HttpPost("{id:guid}/quote")]
     public async Task<IActionResult> Quote(Guid id, [FromBody] JoinGroupBuyRequest req)
     {
-        var shop = await db.SpazaShops.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync();
+        if (shop is null) return refusal!;
         var groupBuy = await GroupBuyPayments.LoadForUpdateAsync(db, id);
-        if (groupBuy is null) return NotFound(ApiResponse.Fail("Group buy not found."));
+        if (groupBuy is null || !OpenTo(groupBuy, shop)) return NotFound(ApiResponse.Fail("Group buy not found."));
 
         var own = groupBuy.Participants.SingleOrDefault(p => p.ShopId == shop.Id);
         var (error, price) = await PriceAsync(groupBuy, shop, req, own?.Status == "pending_payment" ? own.Id : null);
@@ -341,21 +382,22 @@ public class ShopGroupBuyController(
         if (req.Items.Select(i => i.GroupBuyProductId).Distinct().Count() != req.Items.Count)
             return BadRequest(ApiResponse.Fail("Group buy product IDs must be unique."));
 
-        // Group buying is for onboarded shops: the once-off onboarding fee comes first
-        var unpaid = await db.SpazaShops.AsNoTracking().AnyAsync(s => s.UserId == UserId && !s.OnboardingFeePaid);
+        // Group buying is for onboarded shops: the once-off onboarding fee comes first (not for students)
+        var unpaid = !IsStudent && await db.SpazaShops.AsNoTracking().AnyAsync(s => s.UserId == UserId && !s.OnboardingFeePaid);
         if (unpaid && await OnboardingFee.AmountAsync(db) is > 0m and var fee)
             return StatusCode(StatusCodes.Status402PaymentRequired, ApiResponse.Fail(OnboardingFee.NeededForGroupBuys(fee)));
 
         var method = req.PaymentMethod?.Trim().ToLowerInvariant();
         if (method is not (GroupBuyPayments.Wallet or GroupBuyPayments.Card))
             return BadRequest(ApiResponse.Fail("Group buys are now paid when you join. Please update the SpazaSure app to join."));
+        // Students pay by card; a balance from a refunded res deal can pay for the next one
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        var shop = await db.SpazaShops.FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync(tracked: true);
+        if (shop is null) return refusal!;
 
         var groupBuy = await GroupBuyPayments.LoadForUpdateAsync(db, id);
-        if (groupBuy is null) return NotFound(ApiResponse.Fail("Group buy not found."));
+        if (groupBuy is null || !OpenTo(groupBuy, shop)) return NotFound(ApiResponse.Fail("Group buy not found."));
         var now = DateTime.UtcNow;
         // Past its end date: the first time it runs another week, after that it closes
         if (groupBuy.ExpiresAt <= now && groupBuy.Status == "active" && !await ReachEndAsync(groupBuy))
@@ -489,8 +531,8 @@ public class ShopGroupBuyController(
     public async Task<IActionResult> ConfirmPayment(Guid id)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        var shop = await db.SpazaShops.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync();
+        if (shop is null) return refusal!;
         var groupBuy = await GroupBuyPayments.LoadForUpdateAsync(db, id);
         var participant = groupBuy?.Participants.SingleOrDefault(p => p.ShopId == shop.Id);
         if (groupBuy is null || participant?.PaymentStatus is null)
@@ -519,8 +561,8 @@ public class ShopGroupBuyController(
     public async Task<IActionResult> Leave(Guid id)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        var shop = await db.SpazaShops.FirstOrDefaultAsync(s => s.UserId == UserId);
-        if (shop is null) return NotFound(ApiResponse.Fail("Shop not found."));
+        var (shop, refusal) = await BuyerAsync(tracked: true);
+        if (shop is null) return refusal!;
 
         var groupBuy = await GroupBuyPayments.LoadForUpdateAsync(db, id);
         if (groupBuy is null) return NotFound(ApiResponse.Fail("Group buy not found."));
@@ -560,6 +602,7 @@ public class ShopGroupBuyController(
         var now = DateTime.UtcNow;
         var rules = await PlatformSettingsStore.LoadAsync(db);
         var markup = ShopPricing.Markup(rules);
+        var terms = DealTerms.For(groupBuy, rules);
         // The shop is served by the campaign's nearest place: stock and delivery come from there
         var place = GroupBuyArea.ServingPlace(groupBuy, shop);
         var shipsFrom = place is null ? groupBuy.SupplierBranchId : place.SupplierBranchId;
@@ -570,7 +613,7 @@ public class ShopGroupBuyController(
             if (product is null) return ("One or more products were not found in this group buy.", null);
             if (product.Status is not ("active" or "qualified"))
                 return ($"'{product.Product.Name}' is no longer open in this group buy.", null);
-            if (GroupBuyPayments.QuantityProblem(groupBuy, product, input.Quantity, now, exceptParticipantId) is { } problem)
+            if (GroupBuyPayments.QuantityProblem(groupBuy, product, input.Quantity, now, exceptParticipantId, terms) is { } problem)
                 return (problem, null);
             // Stock at the branch serving this shop, less what its other shops took
             var committed = GroupBuyPayments.Committed(groupBuy, product, now, exceptParticipantId, place);
@@ -583,7 +626,7 @@ public class ShopGroupBuyController(
             lines.Add(new PricedLine(product, input.Quantity, unit, total));
         }
         // At least 10 items in total, from one product or a mix
-        if (GroupBuyPayments.TotalProblem(groupBuy, lines.Sum(l => l.Quantity), now, exceptParticipantId) is { } tooFew)
+        if (GroupBuyPayments.TotalProblem(groupBuy, lines.Sum(l => l.Quantity), now, exceptParticipantId, terms) is { } tooFew)
             return (tooFew, null);
         // Leave room for the other shops the deal still needs
         if (GroupBuyPayments.RoomProblem(groupBuy, rules, lines.Sum(l => l.Quantity), lines.Sum(l => l.LineTotal), now, exceptParticipantId) is { } noRoom)
@@ -592,9 +635,15 @@ public class ShopGroupBuyController(
         var takesEverythingLeft = lines.Sum(l => l.Quantity) >= groupBuy.Products
             .Where(p => p.Status is "active" or "qualified")
             .Sum(p => GroupBuyPayments.Remaining(groupBuy, p, now, exceptParticipantId));
-        if (!takesEverythingLeft &&
+        if (!takesEverythingLeft && !terms.IsResDeal &&
             MinimumOrder.Problem(rules, groupBuy.Supplier.CompanyName, lines.Sum(l => l.LineTotal)) is { } tooSmall)
             return (tooSmall, null);
+        // Res deals: everything goes to the residence in one trip, so each student pays a small flat fee
+        if (terms.FlatDeliveryFee is { } flat)
+        {
+            var total = lines.Sum(l => l.LineTotal);
+            return (null, new Price(lines, total, flat, total + flat, place));
+        }
 
         // Delivered from the place serving the shop, else the head office
         var (fromLatitude, fromLongitude) = place?.Latitude is not null && place.Longitude is not null
@@ -664,7 +713,8 @@ public class ShopGroupBuyController(
     {
         var refreshed = await GroupBuyResponse.WithGraph(db.GroupBuys.AsNoTracking()).FirstAsync(g => g.Id == id);
         var rules = await PlatformSettingsStore.LoadAsync(db);
-        return GroupBuyResponse.ProjectShop(refreshed, ShopPricing.Markup(rules), shopId, rules.MinOrderAmount, rules.GroupBuyMinShops);
+        var terms = DealTerms.For(refreshed, rules);
+        return GroupBuyResponse.ProjectShop(refreshed, ShopPricing.Markup(rules), shopId, terms.MinOrderAmount, terms.MinBuyers, terms);
     }
 
     private static bool ValidCoordinates(double? latitude, double? longitude) =>
@@ -891,6 +941,8 @@ public class SupplierGroupBuyController(
                 .Include(o => o.Items)
                 .Where(o => o.GroupBuyId == id && o.GroupBuyParticipantId != null)
                 .ToListAsync();
+            var resDealResidence = groupBuy.ResidenceId is { } dealResidenceId
+                ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == dealResidenceId) : null;
             var ordersByParticipant = existingOrders.ToDictionary(
                 o => o.GroupBuyParticipantId!.Value);
             var existingOrderIds = existingOrders.Select(o => o.Id).ToList();
@@ -913,8 +965,9 @@ public class SupplierGroupBuyController(
 
             rules ??= await PlatformSettingsStore.LoadAsync(db);
             var shopsIn = groupBuy.Participants.Count(p => p.Status is "joined" or "confirmed");
-            if (shopsIn < rules.GroupBuyMinShops)
-                return BadRequest(ApiResponse.Fail($"This deal needs at least {rules.GroupBuyMinShops} shops before it can be accepted. {shopsIn} joined so far."));
+            var terms = DealTerms.For(groupBuy, rules);
+            if (shopsIn < terms.MinBuyers)
+                return BadRequest(ApiResponse.Fail($"This deal needs at least {terms.MinBuyers} {terms.Buyers} before it can be accepted. {shopsIn} joined so far."));
 
             foreach (var product in groupBuy.Products.Where(p => p.Status is "active" or "qualified"))
             {
@@ -1090,6 +1143,10 @@ public class SupplierGroupBuyController(
                         DeliveryAddress = shop.Address!.Trim(),
                         DeliveryLatitude = shop.Latitude,
                         DeliveryLongitude = shop.Longitude,
+                        // A res deal goes out on the residence's next delivery run
+                        ResidenceId = groupBuy.ResidenceId is not null ? shop.ResidenceId : null,
+                        ResidenceDeliveryDate = groupBuy.ResidenceId is not null && resDealResidence is not null
+                            ? StudentResidences.NextDeliveryDate(resDealResidence, DateTime.UtcNow) : null,
                         DeliveryFee = prepaid ? entry.Participant.DeliveryFee : delivery.DeliveryFee,
                         DeliveryMarkup = 0m,
                         DeliveryDistanceKm = delivery.DistanceKm,

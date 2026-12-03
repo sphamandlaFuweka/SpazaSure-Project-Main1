@@ -259,8 +259,15 @@ class GroupBuyService {
     });
   }
 
-  static Future<List<GroupBuy>> getGroupBuys(String status) async {
-    final response = await ApiService.get('/shop/group-buy?status=$status');
+  /// Shops use their group buys; verified students their residence's res deals.
+  static String _base(bool student) =>
+      student ? '/customer/group-buy' : '/shop/group-buy';
+
+  static Future<List<GroupBuy>> getGroupBuys(
+    String status, {
+    bool student = false,
+  }) async {
+    final response = await ApiService.get('${_base(student)}?status=$status');
     final data = response['data'];
     final rawGroups = data is List<dynamic>
         ? data
@@ -273,17 +280,18 @@ class GroupBuyService {
         .toList();
   }
 
-  static Future<GroupBuy> getGroupBuy(String id) async {
-    final response = await ApiService.get('/shop/group-buy/$id');
+  static Future<GroupBuy> getGroupBuy(String id, {bool student = false}) async {
+    final response = await ApiService.get('${_base(student)}/$id');
     return GroupBuy.fromJson(response['data'] as Map<String, dynamic>);
   }
 
   /// Items at the group price, delivery and the total for these quantities, plus the wallet balance.
   static Future<GroupBuyQuote> quote(
     String id,
-    List<Map<String, dynamic>> items,
-  ) async {
-    final response = await ApiService.post('/shop/group-buy/$id/quote', {
+    List<Map<String, dynamic>> items, {
+    bool student = false,
+  }) async {
+    final response = await ApiService.post('${_base(student)}/$id/quote', {
       'items': items,
     });
     return GroupBuyQuote.fromJson(response['data'] as Map<String, dynamic>);
@@ -293,9 +301,10 @@ class GroupBuyService {
   static Future<GroupBuyJoinResult> join(
     String id,
     List<Map<String, dynamic>> items,
-    String paymentMethod,
-  ) async {
-    final response = await ApiService.post('/shop/group-buy/$id/join', {
+    String paymentMethod, {
+    bool student = false,
+  }) async {
+    final response = await ApiService.post('${_base(student)}/$id/join', {
       'items': items,
       'paymentMethod': paymentMethod,
     });
@@ -308,9 +317,12 @@ class GroupBuyService {
   }
 
   /// After the card checkout: 'joined', 'refunded' (the money went to the wallet) or 'pending'.
-  static Future<String> confirmPayment(String id) async {
+  static Future<String> confirmPayment(
+    String id, {
+    bool student = false,
+  }) async {
     final response = await ApiService.post(
-      '/shop/group-buy/$id/confirm-payment',
+      '${_base(student)}/$id/confirm-payment',
       {},
     );
     return (response['data'] as Map<String, dynamic>?)?['status']?.toString() ??

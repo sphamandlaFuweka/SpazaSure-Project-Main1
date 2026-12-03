@@ -210,6 +210,8 @@ export interface NewGroupBuyRequest {
   includeHeadOffice?: boolean;
   /** Shops further than this from every chosen place can't see or join the campaign. */
   areaRadiusKm?: number;
+  /** A res deal: only verified students of this residence can see and join it. */
+  residenceId?: string;
 }
 
 /** A supplier warehouse or depot, e.g. its Durban, Johannesburg and Cape Town warehouses. */
