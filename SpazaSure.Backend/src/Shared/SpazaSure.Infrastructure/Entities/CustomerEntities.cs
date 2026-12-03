@@ -22,6 +22,8 @@ public class CustomerProfile : BaseEntity
     public string Interests { get; set; } = "[]";
     public string NotificationPreferences { get; set; } = "[]";
     public bool MarketingOptIn { get; set; }
+    /// <summary>student, employed, self_employed, unemployed, pensioner or other (see Occupations).</summary>
+    public string? Occupation { get; set; }
 
     public User User { get; set; } = null!;
 }

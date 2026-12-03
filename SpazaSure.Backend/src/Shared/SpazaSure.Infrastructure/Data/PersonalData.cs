@@ -108,7 +108,7 @@ public static class PersonalData
     private static async Task<object> CustomerExportAsync(SpazaSureDbContext db, CustomerProfile c, CancellationToken ct) => new
     {
         c.FirstName, c.LastName, c.PreferredName, c.Age, c.PreferredLanguage, c.Province, c.City, c.Suburb,
-        c.Latitude, c.Longitude, c.Allergies, c.Interests, c.NotificationPreferences, c.MarketingOptIn,
+        c.Latitude, c.Longitude, c.Allergies, c.Interests, c.NotificationPreferences, c.MarketingOptIn, c.Occupation,
         productScans = await db.CustomerScanEvents.AsNoTracking().Where(s => s.CustomerUserId == c.UserId)
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => new { s.CreatedAt, s.Code, s.Source, s.PointsAwarded, s.Latitude, s.Longitude })
@@ -274,6 +274,7 @@ public static class PersonalData
             customer.Allergies = "[]";
             customer.Interests = "[]";
             customer.MarketingOptIn = false;
+            customer.Occupation = null;
             customer.NearbyRecommendationsEnabled = false;
             foreach (var scan in await db.CustomerScanEvents.Where(s => s.CustomerUserId == userId).ToListAsync(ct))
             {

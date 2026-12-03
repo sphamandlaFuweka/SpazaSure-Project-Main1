@@ -25,7 +25,8 @@ this computer.
 ```bash
 cd ~/spazasure-keys && mkdir -p ios && cd ios
 openssl genrsa -out dist.key 2048
-openssl req -new -key dist.key -out dist.csr -subj "/CN=GEOTX (PTY) LTD/C=ZA"
+# MSYS_NO_PATHCONV stops Git Bash turning "/CN=..." into a Windows path
+MSYS_NO_PATHCONV=1 openssl req -new -key dist.key -out dist.csr -subj "/CN=GEOTX (PTY) LTD/C=ZA"
 ```
 
 In **Certificates**, click **+**, then **Apple Distribution**. Upload `dist.csr` and

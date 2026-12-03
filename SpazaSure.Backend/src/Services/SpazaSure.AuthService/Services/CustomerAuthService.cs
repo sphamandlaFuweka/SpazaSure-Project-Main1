@@ -82,7 +82,8 @@ public class CustomerAuthService(
             Interests = JsonSerializer.Serialize(req.Interests ?? []),
             NotificationPreferences = JsonSerializer.Serialize(
                 req.NotificationPreferences ?? []),
-            MarketingOptIn = req.MarketingOptIn
+            MarketingOptIn = req.MarketingOptIn,
+            Occupation = Occupations.Normalize(req.Occupation),
         };
         db.CustomerProfiles.Add(profile);
 

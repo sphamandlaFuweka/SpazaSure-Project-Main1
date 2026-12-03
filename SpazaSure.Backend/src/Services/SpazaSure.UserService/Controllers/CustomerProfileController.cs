@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.Infrastructure.Data;
 using SpazaSure.Infrastructure.Entities;
+using SpazaSure.Shared.Helpers;
 using SpazaSure.Shared.Models;
 using System.Security.Claims;
 using System.Text.Json;
@@ -37,7 +38,8 @@ public class CustomerProfileController(SpazaSureDbContext db, SpazaSure.Shared.S
         double? Longitude = null,
         List<string>? Interests = null,
         List<string>? NotificationPreferences = null,
-        bool? MarketingOptIn = null
+        bool? MarketingOptIn = null,
+        string? Occupation = null
     );
 
     [HttpGet]
@@ -76,6 +78,7 @@ public class CustomerProfileController(SpazaSureDbContext db, SpazaSure.Shared.S
             NotificationPreferences = DeserializeList(
                 user.CustomerProfile.NotificationPreferences),
             user.CustomerProfile.MarketingOptIn,
+            user.CustomerProfile.Occupation,
             JoinedAt = user.CreatedAt,
         }));
     }
@@ -132,6 +135,8 @@ public class CustomerProfileController(SpazaSureDbContext db, SpazaSure.Shared.S
         if (req.NotificationPreferences is not null)
             profile.NotificationPreferences = JsonSerializer.Serialize(
                 req.NotificationPreferences);
+        if (req.Occupation is not null)
+            profile.Occupation = Occupations.Normalize(req.Occupation);
         if (req.MarketingOptIn.HasValue)
             MarketingConsent.SetCustomer(db, profile, req.MarketingOptIn.Value, "app_settings",
                 HttpContext?.Connection.RemoteIpAddress?.ToString());

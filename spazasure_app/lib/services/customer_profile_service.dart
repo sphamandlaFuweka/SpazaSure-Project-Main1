@@ -20,6 +20,9 @@ class CustomerProfile {
   final List<String> interests;
   final List<String> notificationPreferences;
   final bool marketingOptIn;
+
+  /// student, employed, self_employed, unemployed, pensioner or other (see ShopperOptions).
+  final String? occupation;
   final String? joinedAt;
   final String? profilePhotoUrl;
 
@@ -43,6 +46,7 @@ class CustomerProfile {
     this.interests = const [],
     this.notificationPreferences = const [],
     this.marketingOptIn = false,
+    this.occupation,
     this.joinedAt,
     this.profilePhotoUrl,
   });
@@ -77,6 +81,7 @@ class CustomerProfile {
                 .toList() ??
             const [],
         marketingOptIn: json['marketingOptIn'] == true,
+        occupation: json['occupation']?.toString(),
         joinedAt: json['joinedAt']?.toString(),
         profilePhotoUrl: json['profilePhotoUrl']?.toString(),
       );
@@ -105,6 +110,7 @@ class CustomerProfileService {
     List<String>? interests,
     List<String>? notificationPreferences,
     bool? marketingOptIn,
+    String? occupation,
   }) async {
     await ApiService.patch('/customer/profile', {
       if (firstName != null) 'firstName': firstName,
@@ -127,6 +133,7 @@ class CustomerProfileService {
       if (notificationPreferences != null)
         'notificationPreferences': notificationPreferences,
       if (marketingOptIn != null) 'marketingOptIn': marketingOptIn,
+      if (occupation != null) 'occupation': occupation,
     });
   }
 }

@@ -9,6 +9,7 @@ import 'package:spazasure_app/services/address_service.dart';
 import 'package:spazasure_app/providers/auth_provider.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/features/customer/screens/student_screen.dart';
+import 'package:spazasure_app/features/customer/shopper_options.dart';
 
 class CustomerRegisterScreen extends StatefulWidget {
   const CustomerRegisterScreen({super.key});
@@ -45,9 +46,10 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   bool _nearbyRecommendations = false;
   bool _marketingOptIn = false;
 
-  /// Registering as a student: after sign-up they go straight to the student setup (campus,
+  /// What the shopper does. Students go straight to the student setup after sign-up (campus,
   /// residence, student card), which unlocks residence deliveries and res deals.
-  bool _isStudent = false;
+  String? _occupation;
+  bool get _isStudent => _occupation == 'student';
   bool _acceptedPrivacyNotice = false;
   double? _latitude;
   double? _longitude;
@@ -340,6 +342,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
         interests: _selectedInterests.toList(),
         notificationPreferences: _selectedNotifications.toList(),
         marketingOptIn: _marketingOptIn,
+        occupation: _occupation,
         acceptedPrivacyNotice: _acceptedPrivacyNotice,
         phoneVerificationCode: _phoneVerificationEnabled
             ? _phoneVerificationCodeController.text.trim()
@@ -950,26 +953,66 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
     ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
   );
 
-  Widget _studentChoice() => Material(
-    color: _isStudent
-        ? AppColors.primary.withValues(alpha: 0.08)
-        : AppColors.accent.withValues(alpha: 0.15),
-    borderRadius: BorderRadius.circular(16),
-    child: SwitchListTile(
-      value: _isStudent,
-      onChanged: (on) => setState(() => _isStudent = on),
-      secondary: const Icon(
-        Icons.school_rounded,
-        color: AppColors.primary,
-        size: 30,
-      ),
-      title: const Text(
-        "I'm a student",
-        style: TextStyle(fontWeight: FontWeight.w700),
-      ),
-      subtitle: const Text(
-        'Get groceries delivered to your res, order from a lower minimum and join res deals with your friends.',
-      ),
+  /// "What do you do?" Student is highlighted: it unlocks residence deliveries and res deals.
+  Widget _studentChoice() => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: _isStudent
+          ? AppColors.primary.withValues(alpha: 0.08)
+          : AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'What do you do?',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'So we can show you the deals that fit you.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: ShopperOptions.occupations
+              .map(
+                (o) => ChoiceChip(
+                  avatar: Icon(o.icon, size: 18),
+                  label: Text(o.label),
+                  selected: _occupation == o.value,
+                  onSelected: (on) =>
+                      setState(() => _occupation = on ? o.value : null),
+                ),
+              )
+              .toList(),
+        ),
+        if (_isStudent) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.school_rounded, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "Student perks: groceries delivered to your res, a lower minimum order and res deals with your friends. "
+                  "After signing up you'll add your residence and student card.",
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     ),
   );
 

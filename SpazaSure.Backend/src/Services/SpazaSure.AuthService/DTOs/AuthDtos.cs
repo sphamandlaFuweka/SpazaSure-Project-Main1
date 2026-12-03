@@ -110,7 +110,8 @@ public record CustomerRegisterRequest(
     List<string>? NotificationPreferences = null,
     bool MarketingOptIn = false,
     bool AcceptedPrivacyNotice = false,
-    string? PhoneVerificationCode = null
+    string? PhoneVerificationCode = null,
+    string? Occupation = null
 );
 
 public record CustomerAuthResponse(

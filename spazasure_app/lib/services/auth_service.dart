@@ -149,6 +149,7 @@ class AuthService {
     bool marketingOptIn = false,
     bool acceptedPrivacyNotice = false,
     String? phoneVerificationCode,
+    String? occupation,
   }) async {
     final res = await ApiService.post('/customer/auth/register', {
       'phone': _formatPhone(phone),
@@ -175,6 +176,7 @@ class AuthService {
       'acceptedPrivacyNotice': acceptedPrivacyNotice,
       if (phoneVerificationCode != null)
         'phoneVerificationCode': phoneVerificationCode,
+      if (occupation != null) 'occupation': occupation,
     }, auth: false);
     return _parseAndSave(res['data'] as Map<String, dynamic>, role: 'customer');
   }

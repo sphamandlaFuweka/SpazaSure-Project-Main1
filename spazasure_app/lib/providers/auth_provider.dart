@@ -93,6 +93,7 @@ class AuthProvider extends ChangeNotifier {
     bool marketingOptIn = false,
     bool acceptedPrivacyNotice = false,
     String? phoneVerificationCode,
+    String? occupation,
   }) async {
     _session = await AuthService.registerCustomer(
       phone: phone,
@@ -115,6 +116,7 @@ class AuthProvider extends ChangeNotifier {
       marketingOptIn: marketingOptIn,
       acceptedPrivacyNotice: acceptedPrivacyNotice,
       phoneVerificationCode: phoneVerificationCode,
+      occupation: occupation,
     );
     _applyLanguage();
     _track(event: AnalyticsService.signUp);

@@ -2380,4 +2380,11 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261203010439_AddResDeals', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- What a shopper does: student, employed, self_employed, unemployed, pensioner or other
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS occupation text;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203060853_AddShopperOccupation', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

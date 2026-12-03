@@ -17,6 +17,8 @@ import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/core/widgets/language_picker.dart';
 import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 import 'package:spazasure_app/features/customer/plus_gate.dart';
+import 'package:spazasure_app/features/customer/screens/edit_shopper_profile_screen.dart';
+import 'package:spazasure_app/features/customer/shopper_options.dart';
 
 /// The customer role's own Profile tab — deliberately distinct from the
 /// shop-owner ProfileScreen: a customer isn't running a shop, so this shows
@@ -53,152 +55,17 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
   Future<void> _showEdit() async {
     final profile = _profile;
-    final auth = context.read<AuthProvider>();
-    final first = TextEditingController(
-      text: profile?.firstName ?? auth.firstName,
-    );
-    final last = TextEditingController(
-      text: profile?.lastName ?? auth.lastName,
-    );
-    final email = TextEditingController(text: profile?.email ?? auth.email);
-    final age = TextEditingController(
-      text: (profile?.age ?? auth.age)?.toString() ?? '',
-    );
-    final allergies = TextEditingController(
-      text: (profile?.allergies ?? auth.allergies).join(', '),
-    );
-    final formKey = GlobalKey<FormState>();
-    var saving = false;
-
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('profile.edit'), style: AppTextStyles.h3),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: first,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: tr('profile.firstName'),
-                    ),
-                    validator: (v) => (v ?? '').trim().isEmpty
-                        ? 'Enter your first name'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: last,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: tr('profile.lastName'),
-                    ),
-                    validator: (v) => (v ?? '').trim().isEmpty
-                        ? 'Enter your last name'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(labelText: tr('profile.email')),
-                    validator: (v) {
-                      final t = (v ?? '').trim();
-                      if (t.isEmpty) return null;
-                      return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)
-                          ? null
-                          : 'Enter a valid email';
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: age,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Age'),
-                    validator: (v) {
-                      final t = (v ?? '').trim();
-                      if (t.isEmpty) return null;
-                      final n = int.tryParse(t);
-                      return n == null || n < 0 || n > 130
-                          ? 'Enter a valid age'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: allergies,
-                    decoration: const InputDecoration(
-                      labelText: 'Allergies',
-                      helperText: 'Separate with commas, e.g. peanuts, milk',
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: saving
-                          ? null
-                          : () async {
-                              if (!formKey.currentState!.validate()) return;
-                              setSheet(() => saving = true);
-                              try {
-                                final list = allergies.text
-                                    .split(',')
-                                    .map((a) => a.trim().toLowerCase())
-                                    .where((a) => a.isNotEmpty)
-                                    .toSet()
-                                    .toList();
-                                await CustomerProfileService.updateProfile(
-                                  firstName: first.text.trim(),
-                                  lastName: last.text.trim(),
-                                  email: email.text.trim(),
-                                  age: int.tryParse(age.text.trim()),
-                                  allergies: list,
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx, true);
-                              } catch (e) {
-                                setSheet(() => saving = false);
-                                if (ctx.mounted) {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(
-                                      content: Text(e.toString()),
-                                      backgroundColor: AppColors.error,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      child: Text(saving ? 'Saving...' : 'Save changes'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    if (profile == null) {
+      await _load();
+      if (_profile == null) return;
+    }
+    if (!mounted) return;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditShopperProfileScreen(profile: _profile!),
       ),
     );
-
-    first.dispose();
-    last.dispose();
-    email.dispose();
-    age.dispose();
-    allergies.dispose();
-
     if (saved == true) {
       await _load();
       if (!mounted) return;
@@ -258,6 +125,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                       age,
                     ),
                   ),
+                  SliverToBoxAdapter(child: _buildAboutSection()),
                   SliverToBoxAdapter(child: _buildAllergiesSection(allergies)),
                   SliverToBoxAdapter(child: _buildMenuSection()),
                   const SliverToBoxAdapter(
@@ -393,6 +261,83 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           phone.isNotEmpty ? phone : '—',
         ),
         _infoTile(Icons.cake_rounded, 'Age', age != null ? '$age' : '—'),
+        _infoTile(
+          Icons.work_outline_rounded,
+          'What you do',
+          ShopperOptions.occupationLabel(_profile?.occupation),
+        ),
+      ],
+    );
+  }
+
+  /// Where they shop, what they use SpazaSure for and the updates they want.
+  Widget _buildAboutSection() {
+    final p = _profile;
+    final area = [
+      p?.suburb,
+      p?.city,
+      p?.province,
+    ].where((v) => v != null && v.trim().isNotEmpty).join(', ');
+    Widget chips(List<String> values, String empty) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: values.isEmpty
+          ? Text(empty, style: TextStyle(color: AppColors.textHint))
+          : Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: values
+                  .map(
+                    (v) => Chip(
+                      label: Text(v),
+                      backgroundColor: AppColors.primary.withValues(
+                        alpha: 0.08,
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+    );
+    return _sectionCard(
+      title: 'About you',
+      subtitle: 'Tap the pencil at the top to change any of this.',
+      children: [
+        if ((p?.preferredName ?? '').trim().isNotEmpty)
+          _infoTile(
+            Icons.waving_hand_rounded,
+            'We call you',
+            p!.preferredName!.trim(),
+          ),
+        _infoTile(
+          Icons.place_rounded,
+          'Where you shop',
+          area.isNotEmpty ? area : '—',
+        ),
+        _infoTile(
+          Icons.near_me_rounded,
+          'Nearby shops and deals',
+          p?.nearbyRecommendationsEnabled == true ? 'On' : 'Off',
+        ),
+        _infoTile(
+          Icons.sms_outlined,
+          'SMS news and offers',
+          p?.marketingOptIn == true ? 'On' : 'Off (change under Notifications)',
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            'What you use SpazaSure for',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        chips(p?.interests ?? const [], 'Nothing chosen yet'),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            'Updates you want',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        chips(p?.notificationPreferences ?? const [], 'Nothing chosen yet'),
       ],
     );
   }
