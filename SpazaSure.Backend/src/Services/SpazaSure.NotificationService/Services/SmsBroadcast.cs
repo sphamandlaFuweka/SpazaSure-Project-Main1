@@ -21,6 +21,11 @@ public sealed record SmsBroadcastRun(
 public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, ILogger<SmsBroadcast> logger)
 {
     public const string OptOutFooter = "Reply STOP to opt out.";
+    /// <summary>
+    /// From a registered alphanumeric sender ID (e.g. "SpazaSure") people can't reply, so STOP can't
+    /// work: they switch offers off in the app instead.
+    /// </summary>
+    public const string AppOptOutFooter = "Opt out: SpazaSure app > Profile > Notifications.";
     public const string Prefix = "SpazaSure:";
     public static readonly string[] Audiences = ["shops", "customers"];
 
@@ -35,12 +40,20 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     private int MaxRecipients => config.GetValue("Sms:BroadcastMaxRecipients", 5000);
 
     /// <summary>"SpazaSure: {message} Reply STOP to opt out.", in plain SMS characters.</summary>
-    public static string Compose(string message)
+    /// <summary>Can people reply to our SMS? Not when they come from an alphanumeric sender ID.</summary>
+    public bool CanReply => string.IsNullOrWhiteSpace(config["AfricaTalking:SenderId"]);
+
+    /// <summary>The SMS as it will be sent, with the opt-out line that works for the current sender.</summary>
+    public string ComposeText(string message) => Compose(message, CanReply);
+
+    public static string Compose(string message, bool canReply = true)
     {
         var body = SmsNotifier.Plain(message);
         if (!body.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) body = $"{Prefix} {body}";
         // The admin may have typed the opt-out line already; never add it twice
-        return body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) ? body : $"{body} {OptOutFooter}";
+        if (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) || body.Contains("Opt out", StringComparison.OrdinalIgnoreCase))
+            return body;
+        return $"{body} {(canReply ? OptOutFooter : AppOptOutFooter)}";
     }
 
     /// <summary>Everyone in the chosen groups who agreed to marketing, one entry per phone number.</summary>
@@ -84,7 +97,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     public async Task<(int? Queued, string? Error)> StartAsync(IReadOnlyList<string> audiences, string message, string startedBy, CancellationToken ct)
     {
         if (!Configured) return (null, "SMS isn't set up: add the Africa's Talking username and API key.");
-        var text = Compose(message);
+        var text = ComposeText(message);
         if (text.Length > SmsNotifier.MaxLength)
             return (null, $"The SMS is {text.Length} characters with the opt-out line; shorten it to {SmsNotifier.MaxLength} or less.");
 

@@ -78,6 +78,9 @@ public class SmsBroadcastTests
             .Should().Be("SpazaSure: Order your stock by Friday! Open the SpazaSure app to order. Reply STOP to opt out.");
         SmsBroadcast.Compose("SpazaSure: Order by Friday.")
             .Should().Be("SpazaSure: Order by Friday. Reply STOP to opt out.");
+        // From the SpazaSure sender ID nobody can reply, so the opt-out points to the app
+        SmsBroadcast.Compose("Order by Friday.", canReply: false)
+            .Should().Be("SpazaSure: Order by Friday. Opt out: SpazaSure app > Profile > Notifications.");
         // Typed in by the admin already: not added a second time
         SmsBroadcast.Compose("The app is live. Reply STOP to opt out.")
             .Should().Be("SpazaSure: The app is live. Reply STOP to opt out.");

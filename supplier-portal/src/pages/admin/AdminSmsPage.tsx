@@ -14,7 +14,8 @@ const DEFAULT_MESSAGE = 'Order your stock by Friday! Open the SpazaSure app to o
 
 /**
  * Announcement SMS to shop owners and customers. Only people who agreed to marketing get it (POPIA
- * s69), and every SMS ends with "Reply STOP to opt out." added by the server.
+ * s69), and every SMS ends with an opt-out line added by the server ("Reply STOP to opt out.", or
+ * how to switch offers off in the app once messages come from the SpazaSure sender ID).
  */
 export default function AdminSmsPage() {
   const [chosen, setChosen] = useState<string[]>(['shops', 'customers']);
@@ -75,7 +76,7 @@ export default function AdminSmsPage() {
         </h1>
         <p className="text-sm text-gray-500 mt-1">
           Text an announcement to shop owners and customers. Only people who agreed to marketing receive it,
-          and every SMS ends with "Reply STOP to opt out."
+          and every SMS ends with a line telling them how to opt out.
         </p>
       </div>
 

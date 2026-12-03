@@ -24,7 +24,7 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
     {
         var groups = Groups(audiences?.Split(','));
         var recipients = await SmsBroadcast.RecipientsAsync(db, groups, ct);
-        var text = string.IsNullOrWhiteSpace(message) ? null : SmsBroadcast.Compose(message);
+        var text = string.IsNullOrWhiteSpace(message) ? null : broadcast.ComposeText(message);
         return Ok(ApiResponse<object>.Ok(new
         {
             configured = broadcast.Configured,
