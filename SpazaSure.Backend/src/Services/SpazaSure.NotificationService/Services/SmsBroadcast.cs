@@ -39,7 +39,8 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     {
         var body = SmsNotifier.Plain(message);
         if (!body.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) body = $"{Prefix} {body}";
-        return $"{body} {OptOutFooter}";
+        // The admin may have typed the opt-out line already; never add it twice
+        return body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) ? body : $"{body} {OptOutFooter}";
     }
 
     /// <summary>Everyone in the chosen groups who agreed to marketing, one entry per phone number.</summary>
