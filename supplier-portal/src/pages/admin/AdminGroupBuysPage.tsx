@@ -101,6 +101,34 @@ export default function AdminGroupBuysPage() {
     }
   };
 
+  // Publish every deal on this tab (e.g. the copies of a res deal for several residences)
+  const [publishingAll, setPublishingAll] = useState(false);
+  const canPublishAll = (filter === 'ready' || filter === 'offers') && !showRequests && groups.length > 1;
+  const publishAll = async () => {
+    const list = groups.filter((g) => g.status === 'supplier_accepted' || g.status === 'awaiting_supplier');
+    if (list.length === 0) return;
+    const anyway = list.some((g) => g.status === 'awaiting_supplier');
+    if (!window.confirm(
+      `Publish all ${list.length} deals on this tab?` +
+      (anyway ? '\n\nSome suppliers haven\'t answered yet: their deals go live with the discounts already set.' : '') +
+      '\n\nShops and students are told straight away.')) return;
+    setPublishingAll(true);
+    let published = 0;
+    const failed: string[] = [];
+    for (const g of list) {
+      try {
+        await adminGroupBuyApi.publish(g.id);
+        published++;
+      } catch {
+        failed.push(g.title);
+      }
+    }
+    setPublishingAll(false);
+    if (published > 0) toast.success(`${published} deal${published === 1 ? '' : 's'} published`);
+    if (failed.length > 0) toast.error(`Not published: ${failed.join(', ')}. Open each one to see why.`, { duration: 8000 });
+    await load();
+  };
+
   const reject = (g: GroupBuy) => {
     const note = window.prompt(`Why is "${g.title}" being rejected? The supplier will see this.`);
     if (note && note.trim()) act(g.id, () => adminGroupBuyApi.reject(g.id, note.trim()), 'Group buy rejected');
@@ -148,6 +176,20 @@ export default function AdminGroupBuysPage() {
           </button>
         ))}
       </div>
+
+      {canPublishAll && !loading && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+          <p className="text-sm text-gray-600">
+            {filter === 'ready'
+              ? `${groups.length} deals are accepted and ready.`
+              : `${groups.length} offers are waiting for suppliers. Publishing now uses the discounts already set.`}
+          </p>
+          <button className="btn-primary flex items-center gap-2 text-sm" onClick={publishAll} disabled={publishingAll}>
+            {publishingAll ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={15} />}
+            {filter === 'ready' ? 'Publish all' : 'Publish all anyway'}
+          </button>
+        </div>
+      )}
 
       {showRequests ? (
         <GroupBuyRequestsPanel />
