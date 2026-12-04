@@ -7,6 +7,8 @@ on:
       - 'SpazaSure.Backend/**'
       - '.github/workflows/backend-prod.yml'
       - '!SpazaSure.Backend/**.md'
+  # "Run workflow" button: redeploy after changing secrets, without a code change
+  workflow_dispatch:
 
 concurrency:
   group: backend-production
