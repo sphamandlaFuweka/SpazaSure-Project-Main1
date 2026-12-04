@@ -26,6 +26,9 @@
 	<string>SpazaSure needs camera access to scan product barcodes and QR codes for verification.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SpazaSure uses your location to show nearby suppliers and delivery tracking.</string>
+	<!-- Required by Apple because the location plugin can ask for "Always"; the app only uses location while it is open -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>SpazaSure uses your location while you use the app to show nearby shops and suppliers and to track deliveries. It does not track you in the background.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SpazaSure needs photo access to upload compliance documents.</string>
 	<key>NSLocalNetworkUsageDescription</key>
