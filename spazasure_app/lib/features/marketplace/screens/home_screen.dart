@@ -16,6 +16,7 @@ import 'package:spazasure_app/services/notification_service.dart';
 import 'package:spazasure_app/services/order_service.dart';
 import 'package:spazasure_app/services/profile_service.dart';
 import 'package:spazasure_app/models/models.dart';
+import 'package:spazasure_app/features/profile/screens/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -262,6 +263,10 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  void _openProfile() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
+
   // ─── PIECE 1: HEADER ────────────────────────────────────────────────────────
   Widget _buildHeader() {
     final auth = context.watch<AuthProvider>();
@@ -280,48 +285,56 @@ class _HomeScreenState extends State<HomeScreen>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Row(
         children: [
-          // Avatar: the profile picture, or the shop's initials until one is uploaded
-          ValueListenableBuilder<String?>(
-            valueListenable: ProfileService.photoUrl,
-            builder: (context, photoUrl, _) {
-              final url = ApiService.resolveUploadUrl(photoUrl);
-              final initialsText = Center(
-                child: Text(
-                  initials,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-              );
-              return Container(
-                width: 50,
-                height: 50,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  gradient: AppColors.heroGradient,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: url == null
-                    ? initialsText
-                    : Image.network(
-                        url,
-                        fit: BoxFit.cover,
-                        width: 50,
-                        height: 50,
-                        errorBuilder: (_, __, ___) => initialsText,
+          // Avatar: the profile picture, or the shop's initials until one is uploaded.
+          // Tapping it opens the profile (it's no longer a bottom tab).
+          Semantics(
+            button: true,
+            label: 'My profile',
+            child: GestureDetector(
+              onTap: _openProfile,
+              child: ValueListenableBuilder<String?>(
+                valueListenable: ProfileService.photoUrl,
+                builder: (context, photoUrl, _) {
+                  final url = ApiService.resolveUploadUrl(photoUrl);
+                  final initialsText = Center(
+                    child: Text(
+                      initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
                       ),
-              );
-            },
+                    ),
+                  );
+                  return Container(
+                    width: 50,
+                    height: 50,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.heroGradient,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.25),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: url == null
+                        ? initialsText
+                        : Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            width: 50,
+                            height: 50,
+                            errorBuilder: (_, __, ___) => initialsText,
+                          ),
+                  );
+                },
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -335,11 +348,16 @@ class _HomeScreenState extends State<HomeScreen>
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  shopName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
+                GestureDetector(
+                  onTap: _openProfile,
+                  child: Text(
+                    shopName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.h3.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
                 Row(
                   children: [

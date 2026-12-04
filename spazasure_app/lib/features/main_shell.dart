@@ -10,7 +10,6 @@ import 'package:spazasure_app/features/marketplace/screens/home_screen.dart';
 import 'package:spazasure_app/features/orders/screens/orders_screen.dart';
 import 'package:spazasure_app/features/cart/screens/cart_screen.dart';
 import 'package:spazasure_app/features/group_buy/screens/group_buy_screen.dart';
-import 'package:spazasure_app/features/profile/screens/profile_screen.dart';
 import 'package:spazasure_app/features/news/screens/news_screen.dart';
 import 'package:spazasure_app/providers/cart_provider.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
@@ -48,7 +47,6 @@ class _MainShellState extends State<MainShell> {
     CartScreen(),
     GroupBuyScreen(),
     _newsVisited ? const NewsScreen() : const SizedBox.shrink(),
-    ProfileScreen(),
   ];
 
   @override
@@ -86,12 +84,8 @@ class _MainShellState extends State<MainShell> {
             Icons.groups_rounded,
             tr('shop.groupBuys'),
           ),
+          // Profile opens from the avatar at the top of the home screen
           AppNavItem(Icons.newspaper_outlined, Icons.newspaper, tr('nav.news')),
-          AppNavItem(
-            Icons.person_outline_rounded,
-            Icons.person_rounded,
-            tr('nav.profile'),
-          ),
         ],
       ),
     );

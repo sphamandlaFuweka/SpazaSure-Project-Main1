@@ -194,7 +194,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Top bar
               Row(
                 children: [
-                  const SizedBox(width: 48),
+                  // Opened from the home screen's avatar, so it needs a way back
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Back',
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 48),
                   const Spacer(),
                   const Text(
                     'My Profile',
