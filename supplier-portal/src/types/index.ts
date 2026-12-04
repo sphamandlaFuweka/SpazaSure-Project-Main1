@@ -212,6 +212,8 @@ export interface NewGroupBuyRequest {
   areaRadiusKm?: number;
   /** A res deal: only verified students of this residence can see and join it. */
   residenceId?: string;
+  /** Several residences: the server makes one copy of the deal per residence. */
+  residenceIds?: string[];
 }
 
 /** A supplier warehouse or depot, e.g. its Durban, Johannesburg and Cape Town warehouses. */

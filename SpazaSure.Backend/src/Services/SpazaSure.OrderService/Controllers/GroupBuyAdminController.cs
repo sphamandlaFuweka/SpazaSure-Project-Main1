@@ -28,7 +28,10 @@ public record NewGroupBuyRequest(
     List<Guid>? SupplierBranchIds = null,
     bool IncludeHeadOffice = false,
     // A res deal: only verified students living in this residence see and join it
-    Guid? ResidenceId = null);
+    Guid? ResidenceId = null,
+    // Several residences at once (admin create only): one copy of the deal per residence, so each
+    // residence reaches its own minimum and is delivered on its own day
+    List<Guid>? ResidenceIds = null);
 
 public record RejectGroupBuyRequest(string? Note);
 
@@ -401,6 +404,10 @@ public class AdminGroupBuyController(SpazaSureDbContext db, EventPublisher event
         if (req.SupplierId is not { } supplierId || !await db.Suppliers.AnyAsync(s => s.Id == supplierId))
             return BadRequest(ApiResponse.Fail("Choose a supplier."));
 
+        var residenceIds = (req.ResidenceIds ?? []).Distinct().ToList();
+        if (residenceIds.Count > 1) return await CreateResDealsAsync(supplierId, req, residenceIds);
+        if (residenceIds.Count == 1) req = req with { ResidenceId = residenceIds[0], ResidenceIds = null };
+
         var (groupBuy, error) = await GroupBuyFactory.BuildAsync(db, supplierId, req, "admin", UserId, "awaiting_supplier");
         if (groupBuy is null) return BadRequest(ApiResponse.Fail(error!));
 
@@ -409,7 +416,60 @@ public class AdminGroupBuyController(SpazaSureDbContext db, EventPublisher event
 
         var supplierUserId = await db.Suppliers.Where(s => s.Id == supplierId).Select(s => s.UserId).FirstAsync();
         NotifyOffer(supplierUserId, groupBuy);
-        return Ok(ApiResponse<object>.Ok(new { groupBuy.Id, groupBuy.Status }, "Offer sent to the supplier."));
+        return Ok(ApiResponse<object>.Ok(new { groupBuy.Id, groupBuy.Status, ids = new[] { groupBuy.Id } }, "Offer sent to the supplier."));
+    }
+
+    /// <summary>The most residences one create can cover.</summary>
+    public const int MaxResidencesPerCreate = 50;
+
+    /// <summary>
+    /// One copy of the deal per residence, each titled with its residence so they can be told
+    /// apart. All or nothing: if any residence can't have it (e.g. outside the area), none is made.
+    /// </summary>
+    private async Task<IActionResult> CreateResDealsAsync(Guid supplierId, NewGroupBuyRequest req, List<Guid> residenceIds)
+    {
+        if (residenceIds.Count > MaxResidencesPerCreate)
+            return BadRequest(ApiResponse.Fail($"Choose at most {MaxResidencesPerCreate} residences at a time."));
+        var names = await db.Residences.AsNoTracking().Where(r => residenceIds.Contains(r.Id))
+            .ToDictionaryAsync(r => r.Id, r => r.Name);
+
+        var title = req.Title?.Trim() ?? "";
+        var deals = new List<GroupBuy>();
+        foreach (var residenceId in residenceIds)
+        {
+            var name = names.GetValueOrDefault(residenceId);
+            if (name is null) return BadRequest(ApiResponse.Fail("One of the chosen residences no longer exists. Refresh and try again."));
+            var copy = req with { Title = WithResidence(title, name), ResidenceId = residenceId, ResidenceIds = null };
+            var (groupBuy, error) = await GroupBuyFactory.BuildAsync(db, supplierId, copy, "admin", UserId, "awaiting_supplier");
+            if (groupBuy is null) return BadRequest(ApiResponse.Fail(error!));
+            deals.Add(groupBuy);
+        }
+
+        db.GroupBuys.AddRange(deals);
+        await db.SaveChangesAsync();
+
+        // One message to the supplier for the whole batch
+        var supplierUserId = await db.Suppliers.Where(s => s.Id == supplierId).Select(s => s.UserId).FirstAsync();
+        events.PublishNotification(
+            supplierId: supplierUserId.ToString(),
+            type: "order",
+            title: "New group buy offers",
+            message: $"SpazaSure would like to run '{title}' for the students of {deals.Count} residences. Set the discount you offer on each, then accept or decline.",
+            priority: "high",
+            referenceId: deals[0].Id.ToString(),
+            routingKey: "notification.group_buy");
+        return Ok(ApiResponse<object>.Ok(
+            new { deals[0].Id, deals[0].Status, ids = deals.Select(d => d.Id).ToList() },
+            $"{deals.Count} res deals created, one per residence, and sent to the supplier."));
+    }
+
+    /// <summary>"Noodles bulk · Res A", kept within the 80-character title limit.</summary>
+    public static string WithResidence(string title, string residence)
+    {
+        var suffix = $" · {residence.Trim()}";
+        if (title.Length + suffix.Length <= 80) return title + suffix;
+        var room = Math.Max(3, 80 - suffix.Length);
+        return title.Length <= room ? (title + suffix)[..80] : title[..room].TrimEnd() + suffix;
     }
 
     /// <summary>Edits a deal at any stage, live ones included (see GroupBuyFactory.ApplyEditAsync).</summary>

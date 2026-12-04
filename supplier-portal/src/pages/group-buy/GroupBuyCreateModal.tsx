@@ -49,13 +49,28 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
   const [lines, setLines] = useState<Line[]>(
     editing?.products.map((p) => ({ productId: p.productId, targetQty: p.targetQty, discountPct: p.discountPct })) ?? [blankLine]);
   const [busy, setBusy] = useState(false);
-  // A res deal: for the verified students of one residence (only when creating)
-  const [residenceId, setResidenceId] = useState('');
-  const [residences, setResidences] = useState<Residence[]>([]);
+  // A res deal: for the verified students of the ticked residences, one copy each (only when creating)
+  const [residenceIds, setResidenceIds] = useState<string[]>([]);
+  const [residences, setResidences] = useState<{ residence: Residence; students: number }[]>([]);
+  const [campusFilter, setCampusFilter] = useState('');
   useEffect(() => {
     if (editing) return;
-    adminStudentsApi.residences().then((list) => setResidences(list.map((x) => x.residence).filter((r) => r.isActive))).catch(() => {});
+    adminStudentsApi.residences()
+      .then((list) => setResidences(list.filter((x) => x.residence.isActive)
+        .sort((a, b) => a.residence.campus.localeCompare(b.residence.campus) || a.residence.name.localeCompare(b.residence.name))))
+      .catch(() => {});
   }, [editing]);
+  const campuses = [...new Set(residences.map((x) => x.residence.campus))];
+  const shownResidences = residences.filter((x) => !campusFilter || x.residence.campus === campusFilter);
+  const allShownTicked = shownResidences.length > 0 && shownResidences.every((x) => residenceIds.includes(x.residence.id));
+  const toggleResidence = (id: string) =>
+    setResidenceIds((ids) => (ids.includes(id) ? ids.filter((r) => r !== id) : [...ids, id]));
+  const toggleAllShown = () => {
+    const shownIds = shownResidences.map((x) => x.residence.id);
+    setResidenceIds((ids) => allShownTicked
+      ? ids.filter((id) => !shownIds.includes(id))
+      : [...new Set([...ids, ...shownIds])]);
+  };
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   /** The deal's current poster when editing; cleared to remove it */
@@ -177,9 +192,9 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
           supplierBranchIds: branchIds,
           includeHeadOffice: headOffice,
           areaRadiusKm: radiusKm,
-          residenceId: residenceId || undefined,
+          residenceIds: residenceIds.length > 0 ? residenceIds : undefined,
         });
-        toast.success(res?.message ?? 'Offer sent to the supplier');
+        toast.success(res?.message ?? (residenceIds.length > 1 ? `${residenceIds.length} res deals created` : 'Offer sent to the supplier'));
       }
       onCreated();
       onClose();
@@ -255,14 +270,42 @@ export default function GroupBuyCreateModal({ onClose, onCreated, editing }: Pro
             )}
             {!editing && residences.length > 0 && (
               <div>
-                <label className="label">Res deal (optional)</label>
-                <select className="input" value={residenceId} onChange={(e) => setResidenceId(e.target.value)}>
-                  <option value="">No: a deal for shops</option>
-                  {residences.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.campus}</option>)}
-                </select>
+                <div className="flex items-center justify-between gap-3 mb-1">
+                  <label className="label mb-0">Res deal (optional)</label>
+                  {campuses.length > 1 && (
+                    <select className="input py-1 text-xs w-auto" value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)}>
+                      <option value="">All campuses</option>
+                      {campuses.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  )}
+                </div>
+                {/* Tick the residences whose students get the deal; none ticked = a deal for shops */}
+                <div className="rounded-xl border border-gray-200 bg-white divide-y divide-gray-100 max-h-52 overflow-y-auto">
+                  <label className="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer bg-gray-50">
+                    <input type="checkbox" checked={allShownTicked} onChange={toggleAllShown} />
+                    <span className="font-semibold">
+                      {allShownTicked ? 'Untick' : 'Tick'} all{campusFilter ? ` at ${campusFilter}` : ''} ({shownResidences.length})
+                    </span>
+                  </label>
+                  {shownResidences.map(({ residence: r, students }) => (
+                    <label key={r.id} className="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer">
+                      <input type="checkbox" checked={residenceIds.includes(r.id)} onChange={() => toggleResidence(r.id)} />
+                      <span className="font-semibold truncate">{r.name}</span>
+                      <span className="text-gray-500 truncate">{r.campus}</span>
+                      <span className="ml-auto text-xs text-gray-400 shrink-0">{students} student{students === 1 ? '' : 's'}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-gray-500 mt-1">
+                  {residenceIds.length === 0
+                    ? 'None ticked: this is a deal for shops.'
+                    : residenceIds.length === 1
+                      ? 'A res deal for 1 residence.'
+                      : <>Creates <b>{residenceIds.length} res deals</b>, one per residence, each titled with its residence. Each fills up and is delivered on its own.</>}
+                </p>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  A res deal is only for verified students living there: they can take a single item, pay a small flat
-                  delivery fee, and it's delivered with the residence's next run. The residence must be inside the area above.
+                  Only verified students living there see a res deal: they can take a single item, pay a small flat delivery
+                  fee, and it's delivered with the residence's next run. Every ticked residence must be inside the area above.
                 </p>
               </div>
             )}

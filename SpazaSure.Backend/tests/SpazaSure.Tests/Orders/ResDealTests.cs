@@ -190,4 +190,51 @@ public class ResDealTests
                 SupplierId: f.Supplier.Id, AreaRadiusKm: 30m, ResidenceId: far.Id));
         result.Should().BeOfType<BadRequestObjectResult>();
     }
+
+    [Fact]
+    public async Task SeveralResidences_GetACopyEach_TitledWithTheirResidence()
+    {
+        var f = Setup();
+        var admin = new AdminGroupBuyController(f.Db, Events) { ControllerContext = As(f.Admin.Id) };
+
+        var result = await admin.Create(new NewGroupBuyRequest("Noodle week", null, 7, [new NewGroupBuyProduct(f.Product.Id, 30, 20)],
+            SupplierId: f.Supplier.Id, AreaRadiusKm: 30m, ResidenceIds: [f.Residence.Id, f.OtherResidence.Id, f.Residence.Id]));
+
+        result.Should().BeOfType<OkObjectResult>();
+        var deals = await f.Db.GroupBuys.Include(g => g.Products).OrderBy(g => g.Title).ToListAsync();
+        deals.Should().HaveCount(2);
+        deals.Select(d => d.ResidenceId).Should().BeEquivalentTo(new Guid?[] { f.Residence.Id, f.OtherResidence.Id });
+        deals.Select(d => d.Title).Should().Equal("Noodle week · Res A", "Noodle week · Res B");
+        deals.Should().OnlyContain(d => d.Status == "awaiting_supplier" && d.Products.Count == 1);
+
+        // Each copy is published on its own
+        foreach (var d in deals) (await admin.Publish(d.Id)).Should().BeOfType<OkObjectResult>();
+    }
+
+    [Fact]
+    public async Task SeveralResidences_OneOutsideTheArea_CreatesNone()
+    {
+        var f = Setup();
+        var far = new Residence { Name = "Res Far", Campus = "UCT", Address = "Cape Town", Province = "Western Cape", Latitude = -33.95, Longitude = 18.46 };
+        f.Db.Residences.Add(far);
+        f.Db.SaveChanges();
+
+        var result = await new AdminGroupBuyController(f.Db, Events) { ControllerContext = As(f.Admin.Id) }
+            .Create(new NewGroupBuyRequest("Noodle week", null, 7, [new NewGroupBuyProduct(f.Product.Id, 30, 20)],
+                SupplierId: f.Supplier.Id, AreaRadiusKm: 30m, ResidenceIds: [f.Residence.Id, far.Id]));
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        f.Db.GroupBuys.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Noodle week", "Res A", "Noodle week · Res A")]
+    [InlineData("A very long deal title that goes on and on about noodles and more noodles!!", "Res A", "A very long deal title that goes on and on about noodles and more noodles · Res A")]
+    public void TheResidenceName_IsAddedWithinTheTitleLimit(string title, string residence, string expected)
+    {
+        var result = AdminGroupBuyController.WithResidence(title, residence);
+        result.Length.Should().BeLessThanOrEqualTo(80);
+        result.Should().EndWith(" · Res A");
+        if (title.Length + 8 <= 80) result.Should().Be(expected);
+    }
 }
