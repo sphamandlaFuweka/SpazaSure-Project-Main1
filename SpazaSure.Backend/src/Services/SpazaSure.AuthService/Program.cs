@@ -12,14 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 if (builder.Configuration.GetValue<bool>("PhoneVerification:Enabled"))
 {
-    var requiredSmsSettings = new[]
-    {
-        "AfricaTalking:Username",
-        "AfricaTalking:ApiKey",
-        "PhoneVerification:HashKey"
-    };
-    var missingSmsSettings = requiredSmsSettings
+    // An SMS provider (SMSPortal, else Africa's Talking) and the code hash key
+    var missingSmsSettings = new[] { "PhoneVerification:HashKey" }
         .Where(key => string.IsNullOrWhiteSpace(builder.Configuration[key]))
+        .Concat(SmsProviders.IsConfigured(builder.Configuration)
+            ? [] : new[] { "SmsPortal:ClientId and SmsPortal:ApiSecret (or AfricaTalking:Username and AfricaTalking:ApiKey)" })
         .ToArray();
     if (missingSmsSettings.Length > 0)
         throw new InvalidOperationException(
@@ -97,8 +94,12 @@ builder.Services.AddSingleton(sp =>
 // Admins get a notification when a request crashes
 builder.Services.AddSingleton<SpazaSure.Shared.Helpers.IUnhandledErrorAlerts, SpazaSure.Infrastructure.Data.AdminErrorAlerts>();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddHttpClient<ISmsSender, AfricaTalkingSmsSender>(client =>
-    client.Timeout = TimeSpan.FromSeconds(15));
+// Sign-up codes: SMSPortal when its keys are set, else Africa's Talking
+builder.Services.AddHttpClient<AfricaTalkingSmsSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<SmsPortalSmsSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddTransient<ISmsSender>(sp => SmsProviders.SmsPortalConfigured(builder.Configuration)
+    ? sp.GetRequiredService<SmsPortalSmsSender>()
+    : sp.GetRequiredService<AfricaTalkingSmsSender>());
 builder.Services.AddScoped<PhoneVerificationService>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<ShopAuthService>();

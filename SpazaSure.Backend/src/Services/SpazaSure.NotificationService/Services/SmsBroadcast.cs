@@ -34,14 +34,12 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
 
     public SmsBroadcastRun? Last { get { lock (_lock) return _last; } }
 
-    public bool Configured =>
-        !string.IsNullOrWhiteSpace(config["AfricaTalking:Username"]) && !string.IsNullOrWhiteSpace(config["AfricaTalking:ApiKey"]);
+    public bool Configured => SmsProviders.IsConfigured(config);
 
     private int MaxRecipients => config.GetValue("Sms:BroadcastMaxRecipients", 5000);
 
-    /// <summary>"SpazaSure: {message} Reply STOP to opt out.", in plain SMS characters.</summary>
-    /// <summary>Can people reply to our SMS? Not when they come from an alphanumeric sender ID.</summary>
-    public bool CanReply => string.IsNullOrWhiteSpace(config["AfricaTalking:SenderId"]);
+    /// <summary>Can a STOP reply reach us? Only from Africa's Talking without a sender ID.</summary>
+    public bool CanReply => SmsProviders.CanReply(config);
 
     /// <summary>The SMS as it will be sent, with the opt-out line that works for the current sender.</summary>
     public string ComposeText(string message) => Compose(message, CanReply);
@@ -96,7 +94,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     /// <summary>Starts sending in the background. Returns null with a reason when it can't start.</summary>
     public async Task<(int? Queued, string? Error)> StartAsync(IReadOnlyList<string> audiences, string message, string startedBy, CancellationToken ct)
     {
-        if (!Configured) return (null, "SMS isn't set up: add the Africa's Talking username and API key.");
+        if (!Configured) return (null, "SMS isn't set up: add the SMSPortal client ID and API secret.");
         var text = ComposeText(message);
         if (text.Length > SmsNotifier.MaxLength)
             return (null, $"The SMS is {text.Length} characters with the opt-out line; shorten it to {SmsNotifier.MaxLength} or less.");

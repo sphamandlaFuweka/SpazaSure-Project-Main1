@@ -54,7 +54,7 @@ export default function AdminSmsPage() {
     if (!preview) return;
     const ok = window.confirm(
       `Send this SMS to ${preview.recipients} people?\n\n"${preview.text}"\n\n` +
-      `Each SMS is charged by Africa's Talking. This can't be undone.`);
+      `Each SMS is charged by the SMS provider. This can't be undone.`);
     if (!ok) return;
     setSending(true);
     try {
@@ -83,8 +83,8 @@ export default function AdminSmsPage() {
       {preview && !preview.configured && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2">
           <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
-          SMS isn't set up yet. Add the Africa's Talking username and API key (PROD_AFRICASTALKING_USERNAME and
-          PROD_AFRICASTALKING_API_KEY) as GitHub secrets and redeploy the backend.
+          SMS isn't set up yet. Add the SMSPortal client ID and API secret (PROD_SMSPORTAL_CLIENT_ID and
+          PROD_SMSPORTAL_API_SECRET) as GitHub secrets and redeploy the backend.
         </div>
       )}
 
@@ -162,7 +162,7 @@ export default function AdminSmsPage() {
             {' '}of {preview.last.total}
           </p>
           <p className="text-xs text-gray-400 mt-2">
-            Delivery to each phone shows in Africa's Talking → SMS → Outbox. This history resets when the service restarts.
+            Delivery to each phone shows in the SMS provider's sent reports (SMSPortal → Reports). This history resets when the service restarts.
           </p>
         </div>
       )}

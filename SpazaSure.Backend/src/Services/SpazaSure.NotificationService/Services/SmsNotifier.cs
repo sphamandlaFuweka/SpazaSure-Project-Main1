@@ -10,7 +10,7 @@ namespace SpazaSure.NotificationService.Services;
 /// <summary>
 /// Texts important updates (orders, payouts, rejected documents, verification) to people who
 /// can't get a phone push: the app isn't installed, or notifications are off. On when
-/// Sms:NotificationsEnabled is true and Africa's Talking is configured. Each SMS costs money, so
+/// Sms:NotificationsEnabled is true and an SMS provider (SMSPortal or Africa's Talking) is configured. Each SMS costs money, so
 /// sends are capped per person and per day.
 /// </summary>
 public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILogger<SmsNotifier> logger)
@@ -38,9 +38,7 @@ public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILo
     private int DailyLimit => config.GetValue("Sms:DailyLimit", 300);
 
     public bool Enabled =>
-        config.GetValue<bool>("Sms:NotificationsEnabled") &&
-        !string.IsNullOrWhiteSpace(config["AfricaTalking:Username"]) &&
-        !string.IsNullOrWhiteSpace(config["AfricaTalking:ApiKey"]);
+        config.GetValue<bool>("Sms:NotificationsEnabled") && SmsProviders.IsConfigured(config);
 
     public static bool Qualifies(string? routingKey) => routingKey is not null && SmsEvents.Contains(routingKey);
 

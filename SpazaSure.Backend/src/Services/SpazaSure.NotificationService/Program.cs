@@ -39,9 +39,14 @@ builder.Services.AddAuthorization();
 // Phone push notifications (Firebase Cloud Messaging)
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.PushSender>();
 
-// Important updates by SMS (Africa's Talking) to people without push; off until Sms:NotificationsEnabled
-builder.Services.AddHttpClient<SpazaSure.Infrastructure.Messaging.ISmsSender, SpazaSure.Infrastructure.Messaging.AfricaTalkingSmsSender>(
-    c => c.Timeout = TimeSpan.FromSeconds(20));
+// Important updates by SMS to people without push; off until Sms:NotificationsEnabled.
+// SMSPortal when its keys are set, else Africa's Talking.
+builder.Services.AddHttpClient<SpazaSure.Infrastructure.Messaging.AfricaTalkingSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHttpClient<SpazaSure.Infrastructure.Messaging.SmsPortalSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddTransient<SpazaSure.Infrastructure.Messaging.ISmsSender>(sp =>
+    SpazaSure.Infrastructure.Messaging.SmsProviders.SmsPortalConfigured(builder.Configuration)
+        ? sp.GetRequiredService<SpazaSure.Infrastructure.Messaging.SmsPortalSmsSender>()
+        : sp.GetRequiredService<SpazaSure.Infrastructure.Messaging.AfricaTalkingSmsSender>());
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsNotifier>();
 // Admin announcement SMS to people who agreed to marketing
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsBroadcast>();

@@ -126,6 +126,9 @@ services:
       AfricaTalking__Username:              ${PROD_AFRICASTALKING_USERNAME:-}
       AfricaTalking__ApiKey:                ${PROD_AFRICASTALKING_API_KEY:-}
       AfricaTalking__SenderId:              ${PROD_AFRICASTALKING_SENDER_ID:-}
+      SmsPortal__ClientId:                  ${PROD_SMSPORTAL_CLIENT_ID:-}
+      SmsPortal__ApiSecret:                 ${PROD_SMSPORTAL_API_SECRET:-}
+      SmsPortal__SenderId:                  ${PROD_SMSPORTAL_SENDER_ID:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -256,6 +259,9 @@ services:
       AfricaTalking__Username:              ${PROD_AFRICASTALKING_USERNAME:-}
       AfricaTalking__ApiKey:                ${PROD_AFRICASTALKING_API_KEY:-}
       AfricaTalking__SenderId:              ${PROD_AFRICASTALKING_SENDER_ID:-}
+      SmsPortal__ClientId:                  ${PROD_SMSPORTAL_CLIENT_ID:-}
+      SmsPortal__ApiSecret:                 ${PROD_SMSPORTAL_API_SECRET:-}
+      SmsPortal__SenderId:                  ${PROD_SMSPORTAL_SENDER_ID:-}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=spazasure;Username=spazasure_prod_user;Password=${PROD_DB_PASSWORD};SSL Mode=Disable"
       RabbitMQ__Host:                       rabbitmq
       RabbitMQ__Username:                   spazasure
