@@ -7,7 +7,6 @@ import 'package:spazasure_app/core/widgets/app_bottom_nav.dart';
 import 'package:spazasure_app/features/customer/screens/customer_shops_screen.dart';
 import 'package:spazasure_app/features/customer/screens/customer_reports_screen.dart';
 import 'package:spazasure_app/features/customer/screens/customer_home_screen.dart';
-import 'package:spazasure_app/features/customer/screens/customer_profile_screen.dart';
 import 'package:spazasure_app/features/news/screens/news_screen.dart';
 import 'package:spazasure_app/features/marketplace/screens/qr_scanner_screen.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
@@ -38,7 +37,6 @@ class _CustomerShellState extends State<CustomerShell> {
     _index == 2 ? QrScannerScreen(customerMode: true) : SizedBox.shrink(),
     _newsVisited ? const NewsScreen() : const SizedBox.shrink(),
     CustomerReportsScreen(),
-    CustomerProfileScreen(),
   ];
 
   // A getter, so the labels follow the app language
@@ -56,12 +54,8 @@ class _CustomerShellState extends State<CustomerShell> {
       tr('nav.verify'),
     ),
     AppNavItem(Icons.newspaper_outlined, Icons.newspaper, tr('nav.news')),
+    // Profile opens from the avatar at the top of the home screen
     AppNavItem(Icons.flag_outlined, Icons.flag_rounded, tr('nav.reports')),
-    AppNavItem(
-      Icons.person_outline_rounded,
-      Icons.person_rounded,
-      tr('nav.profile'),
-    ),
   ];
 
   @override

@@ -14,6 +14,9 @@ import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/features/customer/plus_gate.dart';
 import 'package:spazasure_app/features/customer/screens/bulk_shop_screen.dart';
 import 'package:spazasure_app/features/customer/screens/student_screen.dart';
+import 'package:spazasure_app/features/customer/screens/customer_profile_screen.dart';
+import 'package:spazasure_app/providers/auth_provider.dart';
+import 'package:provider/provider.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
   const CustomerHomeScreen({super.key});
@@ -22,6 +25,9 @@ class CustomerHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
     appBar: BrandAppBar(
+      // The shopper's avatar opens their profile (it's no longer a bottom tab)
+      leading: const _ProfileAvatarButton(),
+      leadingWidth: 64,
       title: const Text('SPAZASURE'),
       actions: [
         // Chats with shops + news & alerts, with a dot for anything unread
@@ -255,4 +261,56 @@ class CustomerHomeScreen extends StatelessWidget {
 
   void _open(BuildContext context, Widget screen) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+}
+
+/// The shopper's initials in a circle at the top left; tapping opens My Profile.
+class _ProfileAvatarButton extends StatelessWidget {
+  const _ProfileAvatarButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<AuthProvider>().session;
+    final name = [
+      session?.firstName ?? '',
+      session?.lastName ?? '',
+    ].where((w) => w.trim().isNotEmpty).toList();
+    final initials = name.isEmpty
+        ? ''
+        : name.take(2).map((w) => w.trim()[0].toUpperCase()).join();
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Center(
+        child: Semantics(
+          button: true,
+          label: 'My profile',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CustomerProfileScreen()),
+            ),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: initials.isEmpty
+                  ? const Icon(Icons.person_rounded, color: AppColors.primary)
+                  : Text(
+                      initials,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

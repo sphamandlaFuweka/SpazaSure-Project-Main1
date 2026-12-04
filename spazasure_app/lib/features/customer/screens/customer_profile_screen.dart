@@ -171,6 +171,16 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
             children: [
               Row(
                 children: [
+                  // Opened from the home screen's avatar, so it needs a way back
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Back',
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
                   IconButton(
                     tooltip: tr('profile.edit'),
                     onPressed: _showEdit,
@@ -190,6 +200,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                     ),
                   ),
                   const Spacer(),
+                  if (Navigator.of(context).canPop()) const SizedBox(width: 48),
                   IconButton(
                     onPressed: _load,
                     icon: const Icon(

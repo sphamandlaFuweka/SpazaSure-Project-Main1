@@ -19,7 +19,9 @@ class BulkAddressScreen extends StatefulWidget {
 }
 
 class _BulkAddressScreenState extends State<BulkAddressScreen> {
-  late final _address = TextEditingController(text: widget.current?.address ?? '');
+  late final _address = TextEditingController(
+    text: widget.current?.address ?? '',
+  );
   late final _phone = TextEditingController(text: widget.current?.phone ?? '');
   AddressSuggestion? _picked;
   bool _saving = false;
@@ -36,13 +38,18 @@ class _BulkAddressScreenState extends State<BulkAddressScreen> {
     if (place == null) return;
     setState(() => _saving = true);
     try {
-      final saved = await CustomerBulkService.saveAddress(place, phone: _phone.text);
+      final saved = await CustomerBulkService.saveAddress(
+        place,
+        phone: _phone.text,
+      );
       if (mounted) Navigator.pop(context, saved);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e is ApiException ? e.message : 'Could not save the address: $e'),
+          content: Text(
+            e is ApiException ? e.message : 'Could not save the address: $e',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -58,15 +65,14 @@ class _BulkAddressScreenState extends State<BulkAddressScreen> {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          'Where should your bulk orders go?',
-          style: AppTextStyles.h3,
-        ),
+        Text('Where should your bulk orders go?', style: AppTextStyles.h3),
         const SizedBox(height: 6),
         Text(
           'We show the suppliers that deliver to this address. If you choose to collect, '
           'you collect from their nearest branch.',
-          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
         ),
         const SizedBox(height: 18),
         AddressAutocompleteField(
@@ -101,7 +107,9 @@ class _BulkAddressScreenState extends State<BulkAddressScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               'Pick your address from the suggestions, or pin it on the map.',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
       ],

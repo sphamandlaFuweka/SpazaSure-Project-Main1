@@ -46,8 +46,11 @@ class _CustomerSubscriptionScreenState
     }
   }
 
-  static String _planName(String key) =>
-      key == 'bulk' ? 'Bulk Buyer' : key == 'plus' ? 'SpazaSure Plus' : 'SpazaSure Free';
+  static String _planName(String key) => key == 'bulk'
+      ? 'Bulk Buyer'
+      : key == 'plus'
+      ? 'SpazaSure Plus'
+      : 'SpazaSure Free';
 
   Future<void> _checkout(String planKey) async {
     setState(() => _working = true);
@@ -72,7 +75,9 @@ class _CustomerSubscriptionScreenState
       if (planKey == 'bulk' && overview.isBulkActive) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Welcome to Bulk Buyer! The bulk marketplace is unlocked.'),
+            content: Text(
+              'Welcome to Bulk Buyer! The bulk marketplace is unlocked.',
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -248,11 +253,10 @@ class _CustomerSubscriptionScreenState
         overview.autoRenews &&
         !overview.cancelAtPeriodEnd &&
         const {'active', 'past_due', 'unpaid'}.contains(overview.status);
-    final activeOnceOff = isCurrent &&
-        isPaid &&
-        overview.isPlusActive &&
-        !overview.autoRenews;
-    final upgrade = isBulk && overview.currentPlan == 'plus' && overview.isPlusActive;
+    final activeOnceOff =
+        isCurrent && isPaid && overview.isPlusActive && !overview.autoRenews;
+    final upgrade =
+        isBulk && overview.currentPlan == 'plus' && overview.isPlusActive;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
