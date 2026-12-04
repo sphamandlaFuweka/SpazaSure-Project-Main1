@@ -150,6 +150,26 @@ public class PrivacyRightsTests
         (await db.AccountDeletionRequests.SingleAsync()).Status.Should().Be("pending");
     }
 
+    [Theory]
+    [InlineData(null, false)]        // a once-off month just runs out
+    [InlineData("PLN_bulk", true)]   // a Paystack plan would keep charging
+    public async Task ASubscription_BlocksDeletion_OnlyWhenItRenews(string? planCode, bool blocked)
+    {
+        using var db = DbContextHelper.CreateInMemoryDb();
+        var (user, _) = await AddShopAsync(db);
+        db.CustomerSubscriptions.Add(new CustomerSubscription
+        {
+            CustomerUserId = user.Id, PlanKey = BulkBuying.PlanKey, Status = "active",
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(20), PaymentProviderPlanCode = planCode,
+        });
+        await db.SaveChangesAsync();
+
+        var blocker = await PersonalData.DeletionBlockerAsync(db, user.Id);
+
+        if (blocked) blocker.Should().Contain("renews");
+        else blocker.Should().BeNull();
+    }
+
     [Fact]
     public async Task OnlyOnePendingRequest_AndItCanBeCancelled()
     {

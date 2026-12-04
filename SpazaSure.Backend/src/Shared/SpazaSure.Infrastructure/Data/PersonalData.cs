@@ -157,7 +157,9 @@ public static class PersonalData
                 return "The supplier has a paid subscription that renews. Cancel it first.";
         }
 
-        if (await db.CustomerSubscriptions.AnyAsync(s => s.CustomerUserId == userId && s.Status == "active" && !s.CancelAtPeriodEnd, ct))
+        // Only a Paystack plan renews; a once-off month just runs out, so it doesn't block deletion
+        if (await db.CustomerSubscriptions.AnyAsync(s => s.CustomerUserId == userId && s.Status == "active" && !s.CancelAtPeriodEnd
+                && s.PaymentProviderPlanCode != null && s.PaymentProviderPlanCode != "", ct))
             return "The customer has a SpazaSure Plus subscription that renews. Cancel it first.";
         return null;
     }
