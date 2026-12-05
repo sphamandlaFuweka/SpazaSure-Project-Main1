@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/settings/settings_screen.dart';
 import 'package:spazasure_app/features/auth/screens/password_screens.dart';
 import 'package:spazasure_app/features/feedback/send_feedback_screen.dart';
 import 'package:spazasure_app/services/feedback_service.dart';
@@ -390,6 +391,18 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     return _sectionCard(
       title: tr('profile.activity'),
       children: [
+        ListTile(
+          leading: const Icon(Icons.settings_rounded, color: AppColors.primary),
+          title: const Text('Settings'),
+          subtitle: const Text(
+            'Account, notifications, privacy, data and support',
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          ),
+        ),
         ListTile(
           leading: const Icon(
             Icons.workspace_premium_rounded,

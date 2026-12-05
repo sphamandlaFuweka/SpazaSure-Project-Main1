@@ -102,9 +102,11 @@ class NotificationService {
   }
 
   /// Fetch notifications for the logged-in user (shop owner or supplier).
+  /// [throwOnError] lets a screen show "Try again" instead of an empty list.
   static Future<List<AppNotification>> getNotifications({
     int page = 1,
     int pageSize = 20,
+    bool throwOnError = false,
   }) async {
     try {
       final res = await ApiService.get(
@@ -129,6 +131,7 @@ class NotificationService {
       }
       return [];
     } catch (_) {
+      if (throwOnError) rethrow;
       return [];
     }
   }

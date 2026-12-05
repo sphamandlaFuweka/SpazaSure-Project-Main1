@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/settings/settings_screen.dart';
 import 'package:spazasure_app/features/auth/screens/password_screens.dart';
 import 'package:spazasure_app/features/feedback/send_feedback_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -512,6 +513,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// How the app behaves for this shop.
   Widget _buildSettingsSection() {
     return _menuSection(tr('shop.settings'), Icons.tune_rounded, [
+      _menuTile(
+        Icons.settings_rounded,
+        'All settings',
+        'Account, notifications, privacy, data and support',
+        AppColors.primary,
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SettingsScreen()),
+        ),
+      ),
       _menuTile(
         Icons.notifications_rounded,
         tr('shop.notifications'),
