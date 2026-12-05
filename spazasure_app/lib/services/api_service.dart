@@ -265,6 +265,35 @@ class ApiService {
     offlineMessage: 'Upload failed. Check your connection and try again.',
   );
 
+  /// Several files under one field name (e.g. photos of the same pack), with form fields.
+  static Future<Map<String, dynamic>> uploadFiles(
+    String path, {
+    required String fieldName,
+    required List<({List<int> bytes, String name})> files,
+    Map<String, String>? fields,
+    Duration timeout = const Duration(seconds: 90),
+  }) => _send(
+    path,
+    (headers) async {
+      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+      final auth = headers['Authorization'];
+      if (auth != null) request.headers['Authorization'] = auth;
+      for (final file in files) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            fieldName,
+            file.bytes,
+            filename: file.name,
+          ),
+        );
+      }
+      if (fields != null) request.fields.addAll(fields);
+      return http.Response.fromStream(await request.send());
+    },
+    timeout: timeout,
+    offlineMessage: 'Upload failed. Check your connection and try again.',
+  );
+
   /// A multipart form where the file is optional (e.g. feedback with or without a screenshot).
   static Future<Map<String, dynamic>> sendForm(
     String path, {

@@ -62,6 +62,17 @@ class _QrScannerScreenState extends State<QrScannerScreen>
   Map<String, dynamic>? _packagingResult;
   XFile? _packagingPhoto;
 
+  /// The photos of one pack waiting to be checked together: front, back, batch and expiry, and
+  /// one more if wanted.
+  final List<({XFile file, Uint8List bytes})> _packPhotos = [];
+  static const _minPackPhotos = 3;
+  static const _packSlots = [
+    'Front',
+    'Back: ingredients and maker',
+    'Batch number and expiry date',
+    'Anything else (optional)',
+  ];
+
   bool get _showCodeOnly => _code != null && !_code!.isProduct;
   bool get _hasResult =>
       _product != null ||
@@ -386,7 +397,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                         onReport: _reportPackaging,
                         onRetake: () {
                           _resetScan();
-                          _readPackaging(ImageSource.camera);
+                          setState(_packPhotos.clear);
                         },
                       ),
                     if (_product != null) _buildProductResult(),
@@ -556,37 +567,37 @@ class _QrScannerScreenState extends State<QrScannerScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'For when there is no barcode, or it isn\'t registered. Photograph the front or the side with '
-            'the most writing. SpazaSure reads the product, maker, ingredients, dates and marks, and looks '
-            'for signs of a fake.',
+            'For when there is no barcode, or it isn\'t registered. Take at least 3 photos of the same '
+            'pack: the front, the back, and where the batch number and expiry date are printed. SpazaSure '
+            'reads them together and looks for signs of a fake.',
             textAlign: TextAlign.center,
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _reading
-                      ? null
-                      : () => _readPackaging(ImageSource.camera),
-                  icon: const Icon(Icons.photo_camera),
-                  label: const Text('Take photo'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _reading
-                      ? null
-                      : () => _readPackaging(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Choose photo'),
-                ),
-              ),
-            ],
+          for (var i = 0; i < _packSlots.length; i++) ...[
+            _packSlot(i),
+            const SizedBox(height: 10),
+          ],
+          OutlinedButton.icon(
+            onPressed: _reading || _packPhotos.length >= _packSlots.length
+                ? null
+                : _choosePackPhotos,
+            icon: const Icon(Icons.photo_library_outlined),
+            label: const Text('Choose photos from the gallery'),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _reading || _packPhotos.length < _minPackPhotos
+                ? null
+                : _checkPack,
+            icon: const Icon(Icons.fact_check_rounded),
+            label: Text(
+              _packPhotos.length < _minPackPhotos
+                  ? 'Add ${_minPackPhotos - _packPhotos.length} more photo${_minPackPhotos - _packPhotos.length == 1 ? '' : 's'} to check'
+                  : 'Check the pack (${_packPhotos.length} photos)',
+            ),
           ),
           if (_reading)
             Padding(
@@ -615,7 +626,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
           const SizedBox(height: 16),
           Text(
             'Tips: hold the phone steady, fill the frame with the label, and avoid glare. '
-            'Photograph another side afterwards if the dates or maker are elsewhere.',
+            'Three sides of the same pack give a much better check than one.',
             textAlign: TextAlign.center,
             style: AppTextStyles.caption.copyWith(color: AppColors.textHint),
           ),
@@ -631,58 +642,191 @@ class _QrScannerScreenState extends State<QrScannerScreen>
     return code == null || code.isEmpty ? null : code;
   }
 
-  Future<void> _readPackaging(ImageSource source) async {
+  /// One photo slot: its photo with a remove button, or a button to take it.
+  Widget _packSlot(int index) {
+    final photo = index < _packPhotos.length ? _packPhotos[index] : null;
+    final optional = index >= _minPackPhotos;
+    final next = index == _packPhotos.length;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: photo != null
+              ? AppColors.success.withValues(alpha: 0.5)
+              : AppColors.primaryTint,
+        ),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: photo != null
+                  ? Image.memory(photo.bytes, fit: BoxFit.cover)
+                  : Container(
+                      color: AppColors.primaryTint,
+                      child: Icon(
+                        Icons.photo_camera_outlined,
+                        color: AppColors.primary.withValues(alpha: 0.6),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${index + 1}. ${_packSlots[index]}',
+                  style: AppTextStyles.body.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  photo != null
+                      ? 'Added'
+                      : optional
+                      ? 'Optional'
+                      : 'Needed',
+                  style: AppTextStyles.caption.copyWith(
+                    color: photo != null
+                        ? AppColors.success
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (photo != null)
+            IconButton(
+              tooltip: 'Remove this photo',
+              onPressed: _reading
+                  ? null
+                  : () => setState(() => _packPhotos.removeAt(index)),
+              icon: const Icon(Icons.close_rounded),
+            )
+          else
+            FilledButton.tonalIcon(
+              onPressed: _reading || !next ? null : _takePackPhoto,
+              icon: const Icon(Icons.photo_camera, size: 18),
+              label: const Text('Take'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _takePackPhoto() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      maxWidth: 1800,
+      maxHeight: 1800,
+      imageQuality: 85,
+    );
+    if (photo == null || !mounted) return;
+    final bytes = await photo.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _packagingError = null;
+      _packPhotos.add((file: photo, bytes: bytes));
+    });
+  }
+
+  Future<void> _choosePackPhotos() async {
+    final room = _packSlots.length - _packPhotos.length;
+    final picked = await ImagePicker().pickMultiImage(
+      maxWidth: 1800,
+      maxHeight: 1800,
+      imageQuality: 85,
+      limit: room > 1 ? room : null,
+    );
+    if (picked.isEmpty || !mounted) return;
+    final added = <({XFile file, Uint8List bytes})>[];
+    for (final photo in picked.take(room)) {
+      added.add((file: photo, bytes: await photo.readAsBytes()));
+    }
+    if (!mounted) return;
+    setState(() {
+      _packagingError = null;
+      _packPhotos.addAll(added);
+    });
+    if (picked.length > room) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Only $room more photo${room == 1 ? '' : 's'} fit.'),
+        ),
+      );
+    }
+  }
+
+  /// Reads the text and barcode on every photo on the phone (hints for the check, and the
+  /// fallback), then sends all the photos to be checked together as one pack.
+  Future<void> _checkPack() async {
+    if (_packPhotos.length < _minPackPhotos) return;
     setState(() {
       _reading = true;
       _packagingError = null;
     });
     try {
-      final photo = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1800,
-        maxHeight: 1800,
-        imageQuality: 85,
-      );
-      if (photo == null) return;
-
-      // Text and barcode on the phone first: sent along as hints, and the fallback.
-      var scan = const PackagingScan(rawText: '');
+      final texts = <String>[];
+      String? barcode;
+      DateTime? expiry;
+      String? batch;
       if (PackagingOcrService.supported) {
-        scan = await PackagingOcrService.scan(photo.path);
-        if (scan.barcode == null) {
+        for (final photo in _packPhotos) {
+          final scan = await PackagingOcrService.scan(photo.file.path);
+          if (scan.rawText.trim().isNotEmpty) texts.add(scan.rawText.trim());
+          barcode ??= scan.barcode;
+          expiry ??= scan.expiry;
+          batch ??= scan.batch;
+        }
+        if (barcode == null) {
           // The digits may be unreadable even when the bars decode fine.
-          try {
-            _photoScanner ??= MobileScannerController(autoStart: false);
-            final capture = await _photoScanner!.analyzeImage(photo.path);
-            final bars = capture?.barcodes.firstOrNull?.rawValue;
-            if (bars != null) {
-              scan = PackagingScan(
-                rawText: scan.rawText,
-                barcode: bars,
-                expiry: scan.expiry,
-                batch: scan.batch,
+          _photoScanner ??= MobileScannerController(autoStart: false);
+          for (final photo in _packPhotos) {
+            try {
+              final capture = await _photoScanner!.analyzeImage(
+                photo.file.path,
               );
+              barcode = capture?.barcodes.firstOrNull?.rawValue;
+              if (barcode != null) break;
+            } catch (_) {
+              // No barcode in this photo is fine.
             }
-          } catch (_) {
-            // No barcode in the photo is fine.
           }
         }
       }
+      final scan = PackagingScan(
+        rawText: texts.join('\n---\n'),
+        barcode: barcode,
+        expiry: expiry,
+        batch: batch,
+      );
 
-      final bytes = await photo.readAsBytes();
-      final name = photo.name.contains('.') ? photo.name : 'packaging.jpg';
       Map<String, dynamic>? result;
       String? unavailable;
       try {
-        final res = await ApiService.uploadFile(
+        final res = await ApiService.uploadFiles(
           '/customer/verify/packaging',
-          fieldName: 'photo',
-          fileBytes: bytes,
-          fileName: name,
+          fieldName: 'photos',
+          files: [
+            for (var i = 0; i < _packPhotos.length; i++)
+              (
+                bytes: _packPhotos[i].bytes,
+                name: _packPhotos[i].file.name.contains('.')
+                    ? _packPhotos[i].file.name
+                    : 'pack_${i + 1}.jpg',
+              ),
+          ],
           fields: {
             if (scan.rawText.trim().isNotEmpty)
-              'ocrText': scan.rawText.length > 3000
-                  ? scan.rawText.substring(0, 3000)
+              'ocrText': scan.rawText.length > 6000
+                  ? scan.rawText.substring(0, 6000)
                   : scan.rawText,
             if (scan.barcode != null) 'barcode': scan.barcode!,
           },
@@ -702,10 +846,10 @@ class _QrScannerScreenState extends State<QrScannerScreen>
           if (!mounted) return;
           setState(
             () => _packagingError = unavailable == 'daily_limit'
-                ? 'You have used today\'s photo checks. The phone could not read any text in this one; try again in better light.'
+                ? 'You have used today\'s photo checks. The phone could not read any text on these photos; try again in better light.'
                 : _photoCheckOff(unavailable)
-                ? 'Our photo check is off for a moment, and your phone couldn\'t read any text on this pack. Scan the barcode instead, or try the photo again later.'
-                : 'No text could be read from that photo. Try again closer, in good light.',
+                ? 'Our photo check is off for a moment, and your phone couldn\'t read any text on this pack. Scan the barcode instead, or try again later.'
+                : 'No text could be read from these photos. Try again closer, in good light.',
           );
           return;
         }
@@ -724,7 +868,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       );
       setState(() {
         _packaging = scan;
-        _packagingPhoto = photo;
+        _packagingPhoto = _packPhotos.first.file;
         _packagingResult = result;
         _packagingNote = note;
         _code = null;
@@ -733,7 +877,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _packagingError = 'Could not read the photo: $e');
+        setState(() => _packagingError = 'Could not read the photos: $e');
       }
     } finally {
       if (mounted) setState(() => _reading = false);

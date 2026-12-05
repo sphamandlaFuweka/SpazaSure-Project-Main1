@@ -49,6 +49,9 @@ public sealed record PackagingVisionResult(
 /// Reads a packaging photo with Claude's vision model: the product, who made it, what the
 /// label says, and signs that the pack is fake. Off when no Anthropic API key is configured.
 /// </summary>
+/// <summary>One photo of a pack and its image type (image/jpeg, image/png...).</summary>
+public sealed record PackagingPhoto(byte[] Bytes, string MediaType);
+
 public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisionService> logger)
 {
     private const string SonnetModel = "claude-sonnet-5-5";
@@ -72,8 +75,11 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
         - certification marks (SABS, NRCS, Halaal, Kosher, SAHPRA registration numbers) that
           look wrong or are missing where they are normally expected
         - a barcode whose digits look printed separately from the pack, or a damaged seal
-        Only flag what you can actually see. A single photo shows one side of the pack, so
-        missing details may be on another side; say so in the tips rather than calling it fake.
+        Only flag what you can actually see. You may get several photos of the same pack from
+        different sides (front, back, the batch and expiry print): read them together as one
+        product. Details missing from every photo may be on a side nobody photographed; say so in
+        the tips rather than calling it fake. If the photos clearly show different products, say
+        so in the summary and judge only the first one.
 
         verdict: looks_genuine, some_concerns, likely_counterfeit, or cannot_tell (for blurry,
         partial or non-product photos). imageQuality: good, blurry, partial or not_a_product.
@@ -88,21 +94,31 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
 
     public bool Enabled => !string.IsNullOrWhiteSpace(ApiKey);
 
+    /// <summary>One photo of the pack.</summary>
+    public Task<PackagingVisionResult> AnalyzeAsync(
+        byte[] image, string mediaType, string? deviceText, CancellationToken cancellationToken = default) =>
+        AnalyzeAsync([new PackagingPhoto(image, mediaType)], deviceText, cancellationToken);
+
+    /// <summary>Several photos of the same pack (front, back, batch and expiry), read as one product.</summary>
     public async Task<PackagingVisionResult> AnalyzeAsync(
-        byte[] image, string mediaType, string? deviceText, CancellationToken cancellationToken = default)
+        IReadOnlyList<PackagingPhoto> photos, string? deviceText, CancellationToken cancellationToken = default)
     {
         if (!Enabled) return new(null, "not_configured");
+        if (photos.Count == 0) return new(null, "no_photo");
 
-        var client = new AnthropicClient { ApiKey = ApiKey, Timeout = TimeSpan.FromSeconds(90) };
-        var prompt = string.IsNullOrWhiteSpace(deviceText)
+        var client = new AnthropicClient { ApiKey = ApiKey, Timeout = TimeSpan.FromSeconds(120) };
+        var subject = photos.Count == 1
             ? "Analyse this product packaging."
-            : $"Analyse this product packaging. The phone's text recognition read the following, which may contain mistakes:\n\n{deviceText}";
+            : $"Analyse this product packaging. The {photos.Count} photos show different sides of the same pack.";
+        var prompt = string.IsNullOrWhiteSpace(deviceText)
+            ? subject
+            : $"{subject} The phone's text recognition read the following, which may contain mistakes:\n\n{deviceText}";
 
-        var firstPass = await AnalyzeWithModelAsync(client, SonnetModel, "initial", image, mediaType, prompt, cancellationToken);
+        var firstPass = await AnalyzeWithModelAsync(client, SonnetModel, "initial", photos, prompt, cancellationToken);
         if (firstPass.Analysis is not { } sonnetAnalysis || !RequiresOpusReview(sonnetAnalysis))
             return firstPass;
 
-        var secondPass = await AnalyzeWithModelAsync(client, OpusModel, "escalation", image, mediaType, prompt, cancellationToken);
+        var secondPass = await AnalyzeWithModelAsync(client, OpusModel, "escalation", photos, prompt, cancellationToken);
         if (secondPass.Analysis is not { } opusAnalysis)
         {
             logger.LogWarning(
@@ -146,8 +162,7 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
         AnthropicClient client,
         string model,
         string attempt,
-        byte[] image,
-        string mediaType,
+        IReadOnlyList<PackagingPhoto> photos,
         string prompt,
         CancellationToken cancellationToken)
     {
@@ -170,18 +185,7 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
                 [
                     new BetaUserMessageParam
                     {
-                        Content = new List<BetaContentBlockParam>
-                        {
-                            new BetaImageBlockParam
-                            {
-                                Source = new BetaBase64ImageSource
-                                {
-                                    MediaType = mediaType,
-                                    Data = Convert.ToBase64String(image),
-                                },
-                            },
-                            new BetaTextBlockParam { Text = prompt },
-                        },
+                        Content = PhotoBlocks(photos, prompt),
                     },
                 ],
             }, cancellationToken);
@@ -216,6 +220,26 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
             logger.LogWarning(ex, "Packaging analysis could not be completed");
             return new(null, "error");
         }
+    }
+
+    /// <summary>Each photo, labelled "Photo 1 of 3" when there are several, then the request.</summary>
+    private static List<BetaContentBlockParam> PhotoBlocks(IReadOnlyList<PackagingPhoto> photos, string prompt)
+    {
+        var blocks = new List<BetaContentBlockParam>();
+        for (var i = 0; i < photos.Count; i++)
+        {
+            if (photos.Count > 1) blocks.Add(new BetaTextBlockParam { Text = $"Photo {i + 1} of {photos.Count}:" });
+            blocks.Add(new BetaImageBlockParam
+            {
+                Source = new BetaBase64ImageSource
+                {
+                    MediaType = photos[i].MediaType,
+                    Data = Convert.ToBase64String(photos[i].Bytes),
+                },
+            });
+        }
+        blocks.Add(new BetaTextBlockParam { Text = prompt });
+        return blocks;
     }
 
     internal static decimal? EstimateCostUsd(string model, long inputTokens, long outputTokens)

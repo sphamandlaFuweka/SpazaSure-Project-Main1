@@ -35,7 +35,23 @@ public class VerifyController(
     // Each photo is a paid vision call, so one account can't run up the bill
     private const int MaxPackagingAnalysesPerDay = 40;
     private const long MaxPhotoBytes = 8 * 1024 * 1024;
+    /// <summary>The most photos of one pack read together (front, back, batch and expiry, and one more).</summary>
+    public const int MaxPackagingPhotos = 5;
     private static readonly HashSet<string> PhotoTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+    /// <summary>The photo's type; the app sends application/octet-stream, so the file name decides.</summary>
+    private static string MediaTypeOf(IFormFile file)
+    {
+        var mediaType = file.ContentType?.ToLowerInvariant() ?? "";
+        if (PhotoTypes.Contains(mediaType)) return mediaType;
+        return Path.GetExtension(file.FileName).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => "image/jpeg",
+        };
+    }
 
     /// <summary>
     /// Reads a photo of the pack itself, for when there is no barcode to scan or it isn't
@@ -45,39 +61,39 @@ public class VerifyController(
     /// is off or fails, so the app shows its own reading of the text instead.
     /// </summary>
     [HttpPost("packaging")]
-    [RequestSizeLimit(MaxPhotoBytes + 64 * 1024)]
+    [RequestSizeLimit(MaxPackagingPhotos * MaxPhotoBytes + 64 * 1024)]
     public async Task<IActionResult> AnalyzePackaging(
-        IFormFile photo,
+        IFormFile? photo,
+        [FromForm] List<IFormFile>? photos,
         [FromForm] string? ocrText,
         [FromForm] string? barcode,
         CancellationToken cancellationToken)
     {
-        if (photo is null || photo.Length == 0)
+        // New apps send several "photos" of one pack; older ones a single "photo"
+        var files = (photos ?? []).Concat(photo is null ? [] : [photo]).Where(f => f.Length > 0).ToList();
+        if (files.Count == 0)
             return BadRequest(ApiResponse.Fail("Add a photo of the packaging."));
-        if (photo.Length > MaxPhotoBytes)
-            return BadRequest(ApiResponse.Fail("That photo is too large. Try again with a smaller one."));
-        // The app sends application/octet-stream, so fall back to the file name
-        var mediaType = photo.ContentType?.ToLowerInvariant() ?? "";
-        if (!PhotoTypes.Contains(mediaType))
-            mediaType = Path.GetExtension(photo.FileName).ToLowerInvariant() switch
-            {
-                ".png" => "image/png",
-                ".webp" => "image/webp",
-                ".gif" => "image/gif",
-                _ => "image/jpeg",
-            };
+        if (files.Count > MaxPackagingPhotos)
+            return BadRequest(ApiResponse.Fail($"Send at most {MaxPackagingPhotos} photos of one pack."));
+        if (files.Any(f => f.Length > MaxPhotoBytes))
+            return BadRequest(ApiResponse.Fail("A photo is too large. Try again with a smaller one."));
 
         var userKey = $"packaging-analyses:{User.FindFirstValue(ClaimTypes.NameIdentifier)}:{DateTime.UtcNow:yyyyMMdd}";
         var usedToday = cache.Get<int>(userKey);
         if (usedToday >= MaxPackagingAnalysesPerDay)
             return Ok(ApiResponse<object>.Ok(new { source = "unavailable", reason = "daily_limit" }));
 
-        await using var stream = photo.OpenReadStream();
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer, cancellationToken);
-        var text = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText.Length > 3000 ? ocrText[..3000] : ocrText;
+        var pack = new List<PackagingPhoto>();
+        foreach (var file in files)
+        {
+            await using var stream = file.OpenReadStream();
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            pack.Add(new PackagingPhoto(buffer.ToArray(), MediaTypeOf(file)));
+        }
+        var text = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText.Length > 6000 ? ocrText[..6000] : ocrText;
 
-        var result = await packagingVision.AnalyzeAsync(buffer.ToArray(), mediaType, text, cancellationToken);
+        var result = await packagingVision.AnalyzeAsync(pack, text, cancellationToken);
         if (result.Analysis is not { } analysis)
         {
             // Out of credit or a wrong key: tell the admins (at most every 6 hours)
