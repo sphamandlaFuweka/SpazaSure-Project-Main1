@@ -179,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
         SizedBox(height: _compact ? 6 : 14),
-        SpazaSureWordmark(size: _compact ? 26 : 32, color: Colors.white),
+        SpazaSureWordmark(width: _compact ? 170 : 210),
         const SizedBox(height: 4),
         Text(
           'Trusted Supply Chain',
