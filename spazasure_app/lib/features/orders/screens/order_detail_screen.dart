@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/orders/reorder.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -351,6 +352,27 @@ class OrderDetailScreen extends StatelessWidget {
                   text: 'Confirm Delivery',
                   icon: Icons.check_circle_outline,
                   onPressed: () => _showConfirmDelivery(context, order),
+                ),
+              ),
+            )
+          : canReorder(order)
+          ? Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: CustomButton(
+                  text: 'Order again',
+                  icon: Icons.replay_rounded,
+                  onPressed: () => reorder(context, order),
                 ),
               ),
             )

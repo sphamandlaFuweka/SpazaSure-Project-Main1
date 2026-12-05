@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/orders/reorder.dart';
 import 'package:flutter/material.dart';
 import 'package:spazasure_app/core/widgets/motion.dart';
 import 'package:intl/intl.dart';
@@ -201,6 +202,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ),
               ],
             ),
+            if (canReorder(order))
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => reorder(context, order),
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: const Text('Order again'),
+                ),
+              ),
             if (order.status == 'dispatched' &&
                 order.estimatedDelivery != null) ...[
               const SizedBox(height: 8),
