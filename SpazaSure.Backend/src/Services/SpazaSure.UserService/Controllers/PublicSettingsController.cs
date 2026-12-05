@@ -31,6 +31,15 @@ public class PublicSettingsController(SpazaSureDbContext db) : ControllerBase
             rules.GroupBuyMinShops,
             rules.MaintenanceMode,
             rules.MaintenanceMessage,
+            // The app compares its own build number with these to ask people to update
+            appUpdate = new
+            {
+                latestBuild = rules.LatestAppBuild,
+                minimumBuild = rules.MinimumAppBuild,
+                message = string.IsNullOrWhiteSpace(rules.AppUpdateMessage) ? null : rules.AppUpdateMessage.Trim(),
+                androidUrl = "https://play.google.com/store/apps/details?id=com.spazasure.spazasure_app",
+                iosUrl = "https://apps.apple.com/za/app/spazasure/id6842252795",
+            },
         }));
     }
 }

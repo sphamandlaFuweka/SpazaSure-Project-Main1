@@ -87,8 +87,11 @@ const _strings = <String, Map<String, String>>{
         'A newer version of SpazaSure is ready. Update now to get the latest improvements.',
     'update.action.later': 'Not now',
     'update.action.install': 'Update',
+    'update.required.title': 'Please update SpazaSure',
+    'update.required.message':
+        'This version of SpazaSure is no longer supported. Update now to keep using the app.',
     'update.error':
-        'Could not start the update. Please try again from Google Play.',
+        'Could not open the update. Please update SpazaSure from the Play Store or App Store.',
     'nav.home': 'Home',
     'nav.shops': 'Shops',
     'nav.verify': 'Verify',

@@ -525,6 +525,39 @@ export default function AdminSettingsPage() {
                   ))}
                 </div>
               </div>
+              {/* Asks people on an older app to update (works on Android and iPhone) */}
+              <div className="rounded-xl border border-gray-200 p-4 space-y-4">
+                <div>
+                  <p className="text-sm font-bold text-gray-900">App updates</p>
+                  <p className="text-xs text-ink-2 mt-0.5">
+                    Use the build number: the part after the "+" in the app version, e.g. 32 for 1.0.4 (32). Set
+                    "Latest" only once that version is live in both the Play Store and the App Store.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="label" htmlFor="latestAppBuild">Latest app build</label>
+                    <input id="latestAppBuild" type="number" min="0" max="100000" step="1" className="input font-mono"
+                      value={rules.latestAppBuild ?? 0}
+                      onChange={(e) => setRules({ ...rules, latestAppBuild: e.target.value === '' ? 0 : Number(e.target.value) })} />
+                    <p className="text-xs text-ink-3 mt-1.5">Older apps get "Update available", with Later. 0 = off.</p>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="minimumAppBuild">Minimum app build</label>
+                    <input id="minimumAppBuild" type="number" min="0" max="100000" step="1" className="input font-mono"
+                      value={rules.minimumAppBuild ?? 0}
+                      onChange={(e) => setRules({ ...rules, minimumAppBuild: e.target.value === '' ? 0 : Number(e.target.value) })} />
+                    <p className="text-xs text-ink-3 mt-1.5">Older apps must update before they can carry on. Use only for important fixes. 0 = off.</p>
+                  </div>
+                </div>
+                <div>
+                  <label className="label" htmlFor="appUpdateMessage">Update message (optional)</label>
+                  <textarea id="appUpdateMessage" rows={2} maxLength={300} className="input resize-none"
+                    placeholder="e.g. Kwazi now answers any question, and news stories open in full."
+                    value={rules.appUpdateMessage ?? ''}
+                    onChange={(e) => setRules({ ...rules, appUpdateMessage: e.target.value })} />
+                </div>
+              </div>
               <div>
                 <label className="label" htmlFor="maintenanceMessage">Maintenance message</label>
                 <textarea id="maintenanceMessage" rows={2} maxLength={300} className="input resize-none"

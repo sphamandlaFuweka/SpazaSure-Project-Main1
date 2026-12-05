@@ -53,7 +53,7 @@ public class PlatformRulesTests
         await PlatformSettingsStore.SaveAsync(db, saved); // saving twice updates, never duplicates
 
         (await PlatformSettingsStore.LoadAsync(db)).Should().BeEquivalentTo(saved);
-        (await db.PlatformSettings.CountAsync()).Should().Be(26);
+        (await db.PlatformSettings.CountAsync()).Should().Be(29);
     }
 
     [Theory]

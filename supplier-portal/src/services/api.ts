@@ -1249,6 +1249,12 @@ export interface PlatformRules {
   depositAccountHolder: string;
   depositAccountNumber: string;
   depositBranchCode: string;
+  /** Newest app build in the stores; older apps are asked to update (0 = off) */
+  latestAppBuild: number;
+  /** Oldest build allowed; older apps must update before carrying on (0 = off) */
+  minimumAppBuild: number;
+  /** Optional words in the update prompt */
+  appUpdateMessage: string;
 }
 
 export const adminSettingsApi = {

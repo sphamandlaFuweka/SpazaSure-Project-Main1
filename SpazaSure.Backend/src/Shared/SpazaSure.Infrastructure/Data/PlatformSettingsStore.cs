@@ -69,6 +69,15 @@ public sealed record PlatformRules
     public string DepositAccountHolder { get; init; } = "GEOTX PTY LTD";
     public string DepositAccountNumber { get; init; } = "10551015752";
     public string DepositBranchCode { get; init; } = "450105";
+    /// <summary>
+    /// The newest app build in the stores (the number after "+" in the version, e.g. 32). People on an
+    /// older build are asked to update; they can choose "Later". 0 = don't ask.
+    /// </summary>
+    public int LatestAppBuild { get; init; } = 0;
+    /// <summary>The oldest build still allowed. Older builds must update before they can carry on. 0 = none.</summary>
+    public int MinimumAppBuild { get; init; } = 0;
+    /// <summary>Optional words shown in the update prompt, e.g. what's new.</summary>
+    public string AppUpdateMessage { get; init; } = "";
 
     public const string DefaultMaintenanceMessage =
         "SpazaSure is undergoing scheduled maintenance. Please try again shortly.";
@@ -76,6 +85,11 @@ public sealed record PlatformRules
     /// <summary>Returns an error message if any value is out of range, otherwise null.</summary>
     public string? Validate()
     {
+        if (LatestAppBuild is < 0 or > 100_000 || MinimumAppBuild is < 0 or > 100_000)
+            return "App build numbers must be between 0 and 100,000.";
+        if (MinimumAppBuild > 0 && LatestAppBuild > 0 && MinimumAppBuild > LatestAppBuild)
+            return "The minimum app build can't be newer than the latest app build.";
+        if ((AppUpdateMessage ?? "").Length > 300) return "Keep the update message under 300 characters.";
         if (StandardDeliveryFee is < 0 or > 5000) return "Standard delivery fee must be between R0 and R5,000.";
         if (ExpressDeliveryFee is < 0 or > 5000) return "Express delivery fee must be between R0 and R5,000.";
         if (GroupBuyBaseDeliveryFee is < 0 or > 5000) return "Group-buy base delivery fee must be between R0 and R5,000.";
@@ -134,6 +148,9 @@ public static class PlatformSettingsStore
     public const string DepositAccountHolderKey = "deposit_account_holder";
     public const string DepositAccountNumberKey = "deposit_account_number";
     public const string DepositBranchCodeKey = "deposit_branch_code";
+    public const string LatestAppBuildKey = "latest_app_build";
+    public const string MinimumAppBuildKey = "minimum_app_build";
+    public const string AppUpdateMessageKey = "app_update_message";
 
     public static async Task<PlatformRules> LoadAsync(SpazaSureDbContext db, CancellationToken ct = default)
     {
@@ -167,6 +184,9 @@ public static class PlatformSettingsStore
             DepositAccountHolder = Str(values, DepositAccountHolderKey, d.DepositAccountHolder),
             DepositAccountNumber = Str(values, DepositAccountNumberKey, d.DepositAccountNumber),
             DepositBranchCode = Str(values, DepositBranchCodeKey, d.DepositBranchCode),
+            LatestAppBuild = values.TryGetValue(LatestAppBuildKey, out var latest) && int.TryParse(latest, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) ? l : d.LatestAppBuild,
+            MinimumAppBuild = values.TryGetValue(MinimumAppBuildKey, out var minimum) && int.TryParse(minimum, NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? m : d.MinimumAppBuild,
+            AppUpdateMessage = values.TryGetValue(AppUpdateMessageKey, out var updateMessage) ? updateMessage : d.AppUpdateMessage,
         };
     }
 
@@ -200,6 +220,9 @@ public static class PlatformSettingsStore
             [DepositAccountHolderKey] = rules.DepositAccountHolder.Trim(),
             [DepositAccountNumberKey] = rules.DepositAccountNumber.Trim(),
             [DepositBranchCodeKey] = rules.DepositBranchCode.Trim(),
+            [LatestAppBuildKey] = rules.LatestAppBuild.ToString(CultureInfo.InvariantCulture),
+            [MinimumAppBuildKey] = rules.MinimumAppBuild.ToString(CultureInfo.InvariantCulture),
+            [AppUpdateMessageKey] = (rules.AppUpdateMessage ?? "").Trim(),
         };
         var existing = await db.PlatformSettings.Where(s => updates.Keys.Contains(s.Key)).ToListAsync(ct);
         foreach (var (key, value) in updates)
