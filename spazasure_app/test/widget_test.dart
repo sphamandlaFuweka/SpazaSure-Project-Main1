@@ -20,9 +20,12 @@ void main() {
         child: const SpazaSureApp(),
       ),
     );
-    // The splash builds the logo and spells the name out letter by letter
-    expect(find.byType(BrandLogo), findsOneWidget);
-    expect(find.byType(BouncyWordmark), findsOneWidget);
+    // The splash shows the logo and the still SPAZASURE wordmark
+    expect(
+      find.image(const AssetImage('assets/images/spazasure_logo.png')),
+      findsOneWidget,
+    );
+    expect(find.byType(SpazaSureWordmark), findsOneWidget);
     // Let the splash animations and timers finish so no timers are left pending.
     await tester.pump(const Duration(seconds: 10));
     // Close the app and let any network timeouts it started run out

@@ -174,25 +174,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: alpha),
                 ),
-              ).animate().scaleXY(
-                begin: 0.6,
-                end: 1,
-                duration: 700.ms,
-                curve: Curves.easeOutBack,
-              ),
+              ).animate().fadeIn(duration: 500.ms),
             BrandLogo(size: _compact ? 74 : 122),
           ],
         ),
         SizedBox(height: _compact ? 6 : 14),
-        BouncyWordmark(
-          delay: 1000.ms,
-          highlight: AppColors.accent,
-          style: GoogleFonts.nunito(
-            fontSize: _compact ? 26 : 32,
-            fontWeight: FontWeight.w900,
-            color: Colors.white,
-          ),
-        ),
+        SpazaSureWordmark(size: _compact ? 26 : 32, color: Colors.white),
         const SizedBox(height: 4),
         Text(
           'Trusted Supply Chain',

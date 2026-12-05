@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// The SpazaSure logo as designed, on a white disc so the navy piece shows on blue.
 /// It never moves.
@@ -22,6 +23,35 @@ class BrandLogo extends StatelessWidget {
 }
 
 /// "SPAZASURE" with each letter popping up in turn, like a logo reveal.
+/// The SPAZASURE wordmark as on the logo artwork: heavy, rounded capitals in the logo's
+/// navy. Still, with no animation. Pass [color] for use on a dark background.
+class SpazaSureWordmark extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  /// The navy of the logo artwork.
+  static const navy = Color(0xFF2B3990);
+
+  const SpazaSureWordmark({super.key, this.size = 40, this.color = navy});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'SpazaSure',
+    excludeSemantics: true,
+    child: Text(
+      'SPAZASURE',
+      maxLines: 1,
+      style: GoogleFonts.fredoka(
+        fontSize: size,
+        fontWeight: FontWeight.w700,
+        color: color,
+        letterSpacing: size * 0.02,
+        height: 1,
+      ),
+    ),
+  );
+}
+
 class BouncyWordmark extends StatelessWidget {
   final String text;
   final TextStyle style;

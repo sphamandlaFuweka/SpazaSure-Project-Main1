@@ -1,11 +1,11 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:spazasure_app/core/constants/app_colors.dart';
+import 'package:flutter/services.dart';
 import 'package:spazasure_app/core/widgets/brand_logo.dart';
 import 'package:spazasure_app/services/auth_service.dart';
 
+/// The screen people see when SpazaSure opens: the logo and the SPAZASURE wordmark on a
+/// light background, with the deep navy curve at the bottom. It fades in once, holds
+/// briefly, and goes on to the app (or to sign in).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -14,250 +14,167 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _pulseController;
-  late AnimationController _particleController;
-  late AnimationController _progressController;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  )..forward();
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _particleController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
+    _goOn();
+  }
 
-    // Progress bar fills over 3.5 seconds then navigates
-    _progressController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3500),
-    );
-    _progressController.forward();
-    _progressController.addStatusListener((status) async {
-      if (status == AnimationStatus.completed && mounted) {
-        final loggedIn = await AuthService.isLoggedIn();
-        final home = loggedIn ? await AuthService.homeRoute() : null;
-        if (!mounted) return;
-        Navigator.pushReplacementNamed(context, home ?? '/onboarding');
-      }
-    });
+  Future<void> _goOn() async {
+    // Work out where to go while the screen shows, and hold it for at least 1.6 s
+    final results = await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 1600)),
+      AuthService.isLoggedIn(),
+    ]);
+    final loggedIn = results[1] as bool;
+    final home = loggedIn ? await AuthService.homeRoute() : null;
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, home ?? '/onboarding');
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
-    _particleController.dispose();
-    _progressController.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
-  String _loadingLabel(double value) {
-    if (value < 0.3) return 'Initialising...';
-    if (value < 0.6) return 'Loading marketplace...';
-    if (value < 0.85) return 'Securing connection...';
-    return 'Almost ready...';
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.landingGradient),
-        child: Stack(
-          children: [
-            // Animated floating particles
-            ...List.generate(
-              20,
-              (i) =>
-                  _FloatingParticle(index: i, controller: _particleController),
-            ),
-
-            // Glowing rings behind logo
-            Center(
-              child: AnimatedBuilder(
-                animation: _pulseController,
-                builder: (_, __) => Container(
-                  width: 200 + (_pulseController.value * 40),
-                  height: 200 + (_pulseController.value * 40),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: 0.05 + _pulseController.value * 0.05,
-                      ),
-                      width: 1.5,
-                    ),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.dark.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: SplashBackground.navy,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+    child: Scaffold(
+      backgroundColor: SplashBackground.light,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const SplashBackground(),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final width = box.maxWidth;
+                final mark = (width * 0.30).clamp(96.0, 180.0);
+                return FadeTransition(
+                  opacity: CurvedAnimation(
+                    parent: _fade,
+                    curve: Curves.easeOut,
                   ),
-                ),
-              ),
-            ),
-            Center(
-              child: AnimatedBuilder(
-                animation: _pulseController,
-                builder: (_, __) => Container(
-                  width: 260 + (_pulseController.value * 30),
-                  height: 260 + (_pulseController.value * 30),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: 0.03 + _pulseController.value * 0.03,
-                      ),
-                      width: 1,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // Main content
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const BrandLogo(size: 150),
-
-                  const SizedBox(height: 28),
-
-                  // Each letter pops up in turn once the logo has landed
-                  BouncyWordmark(
-                    delay: 1000.ms,
-                    highlight: AppColors.accent,
-                    style: GoogleFonts.nunito(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 2,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                  ).animate().shimmer(
-                    delay: 2000.ms,
-                    duration: 1400.ms,
-                    color: Colors.white.withValues(alpha: 0.35),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  Text(
-                        'Trusted Supply Chain',
-                        style: GoogleFonts.nunito(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white.withValues(alpha: 0.8),
-                          letterSpacing: 3,
-                        ),
-                      )
-                      .animate()
-                      .fadeIn(delay: 1600.ms, duration: 600.ms)
-                      .slideY(
-                        begin: 0.5,
-                        end: 0,
-                        delay: 1600.ms,
-                        duration: 600.ms,
-                      ),
-
-                  const SizedBox(height: 60),
-
-                  // Loading indicator — fills visibly over 3.5s
-                  AnimatedBuilder(
-                    animation: _progressController,
-                    builder: (_, __) => Column(
+                  child: Align(
+                    // Sits in the light part, above the navy curve
+                    alignment: const Alignment(0, -0.28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(
-                          width: 200,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: LinearProgressIndicator(
-                              value: _progressController.value,
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.15,
-                              ),
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                              minHeight: 5,
-                            ),
-                          ),
+                        Image.asset(
+                          'assets/images/spazasure_logo.png',
+                          width: mark,
+                          height: mark,
+                          fit: BoxFit.contain,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _loadingLabel(_progressController.value),
-                          style: GoogleFonts.nunito(
-                            fontSize: 11,
-                            color: Colors.white.withValues(alpha: 0.55),
-                            letterSpacing: 0.5,
+                        SizedBox(height: mark * 0.36),
+                        SizedBox(
+                          width: width * 0.74,
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SpazaSureWordmark(size: 54),
                           ),
                         ),
                       ],
                     ),
-                  ).animate().fadeIn(delay: 1000.ms, duration: 500.ms),
-                ],
-              ),
-            ),
-
-            // Bottom tagline
-            Positioned(
-              bottom: 50,
-              left: 0,
-              right: 0,
-              child: Text(
-                'Empowering Spaza Shops Across South Africa 🇿🇦',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.5),
-                  letterSpacing: 0.5,
-                ),
-              ).animate().fadeIn(delay: 1500.ms, duration: 800.ms),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FloatingParticle extends StatelessWidget {
-  final int index;
-  final AnimationController controller;
-  const _FloatingParticle({required this.index, required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    final random = Random(index);
-    final size = random.nextDouble() * 6 + 2;
-    final startX = random.nextDouble() * MediaQuery.of(context).size.width;
-    final startY = random.nextDouble() * MediaQuery.of(context).size.height;
-    final dx = (random.nextDouble() - 0.5) * 80;
-    final dy = (random.nextDouble() - 0.5) * 80;
-
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (_, __) {
-        final t = (controller.value + index / 20) % 1.0;
-        return Positioned(
-          left: startX + dx * sin(t * 2 * pi),
-          top: startY + dy * cos(t * 2 * pi),
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.1 + 0.15 * sin(t * pi)),
+                  ),
+                );
+              },
             ),
           ),
-        );
-      },
+        ],
+      ),
+    ),
+  );
+}
+
+/// The light background with soft curves and the deep navy curve across the bottom.
+class SplashBackground extends StatelessWidget {
+  const SplashBackground({super.key});
+
+  static const light = Color(0xFFF1F1F2);
+  static const navy = Color(0xFF130B5E);
+
+  @override
+  Widget build(BuildContext context) =>
+      const CustomPaint(painter: _SplashBackgroundPainter());
+}
+
+class _SplashBackgroundPainter extends CustomPainter {
+  const _SplashBackgroundPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = SplashBackground.light,
     );
+
+    // Soft lighter and darker sweeps across the top, as in the artwork
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(w * 0.62, 0)
+        ..quadraticBezierTo(w * 0.15, h * 0.12, 0, h * 0.22)
+        ..close(),
+      Paint()..color = const Color(0xFFF6F6F7),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.22, 0)
+        ..quadraticBezierTo(w * 0.62, h * 0.20, w, h * 0.24)
+        ..lineTo(w, 0)
+        ..close(),
+      Paint()..color = const Color(0xFFEDEDEE),
+    );
+
+    // The navy curve: a wide, gentle arc (its depth follows the screen's width, so it
+    // stays shallow on a narrow phone), lowest just right of the middle
+    final dip = h * 0.80;
+    final top = dip - w * 0.20;
+    final navy = Path()
+      ..moveTo(0, top)
+      ..cubicTo(
+        w * 0.30,
+        dip + w * 0.06,
+        w * 0.62,
+        dip + w * 0.06,
+        w,
+        top - w * 0.02,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(
+      navy,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF120A5C), Color(0xFF150A6E)],
+        ).createShader(Rect.fromLTWH(0, top, w, h - top)),
+    );
+
+    // Two brighter dots on the navy
+    final dot = Paint()..color = const Color(0xFF1A0C8C);
+    canvas.drawCircle(Offset(w * 0.29, h * 0.86), w * 0.026, dot);
+    canvas.drawCircle(Offset(w * 0.86, h * 0.995), w * 0.026, dot);
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
