@@ -1,3 +1,4 @@
+import 'package:spazasure_app/core/form_draft.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
@@ -62,6 +63,74 @@ class _ReportScreenState extends State<ReportScreen> {
   DeviceFix? _fix;
   bool _locating = false;
 
+  /// What was typed, kept if the screen is left before sending
+  final _draft = FormDraft('product_report');
+  bool _submitted = false;
+
+  /// Started from a scan or a product, so the form is already filled in
+  bool get _prefilled =>
+      widget.initialType != null ||
+      widget.productName != null ||
+      widget.initialDescription != null ||
+      widget.initialPhoto != null ||
+      widget.barcode != null;
+
+  Map<String, dynamic> get _draftFields => {
+    'type': _selectedType,
+    'anonymous': _isAnonymous,
+    'shopName': _shopNameController.text,
+    'location': _locationController.text,
+    'product': _productController.text,
+    'description': _descriptionController.text,
+    'serial': _serialController.text,
+    'price': _priceController.text,
+  };
+
+  void _saveDraft() {
+    if (!_prefilled && !_submitted) _draft.save(_draftFields);
+  }
+
+  Future<void> _restoreDraft() async {
+    final saved = await _draft.load();
+    if (saved == null || !mounted) return;
+    setState(() {
+      _selectedType = saved['type'] as String? ?? _selectedType;
+      _isAnonymous = saved['anonymous'] as bool?;
+      _shopNameController.text = saved['shopName']?.toString() ?? '';
+      _locationController.text = saved['location']?.toString() ?? '';
+      _productController.text = saved['product']?.toString() ?? '';
+      _descriptionController.text = saved['description']?.toString() ?? '';
+      _serialController.text = saved['serial']?.toString() ?? '';
+      _priceController.text = saved['price']?.toString() ?? '';
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('We kept your unfinished report.'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'Start over',
+          onPressed: () {
+            _draft.clear();
+            setState(() {
+              _selectedType = null;
+              _isAnonymous = null;
+              for (final c in [
+                _shopNameController,
+                _locationController,
+                _productController,
+                _descriptionController,
+                _serialController,
+                _priceController,
+              ]) {
+                c.clear();
+              }
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   static const _reportTypes = [
     _ReportType(
       Icons.gpp_bad_rounded,
@@ -112,6 +181,19 @@ class _ReportScreenState extends State<ReportScreen> {
     _productController.text = widget.productName ?? '';
     _descriptionController.text = widget.initialDescription ?? '';
     _photoFile = widget.initialPhoto;
+    if (!_prefilled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+      for (final c in [
+        _shopNameController,
+        _locationController,
+        _productController,
+        _descriptionController,
+        _serialController,
+        _priceController,
+      ]) {
+        c.addListener(_saveDraft);
+      }
+    }
     DeviceContext.location().then((fix) {
       if (mounted) setState(() => _fix = fix);
     });
@@ -153,6 +235,9 @@ class _ReportScreenState extends State<ReportScreen> {
 
   @override
   void dispose() {
+    // Keep the latest choices (type, anonymity) too
+    if (!_prefilled && !_submitted) _draft.saveNow(_draftFields);
+    _draft.dispose();
     _shopNameController.dispose();
     _locationController.dispose();
     _productController.dispose();
@@ -244,6 +329,8 @@ class _ReportScreenState extends State<ReportScreen> {
           ? 'RPT-${reportId.substring(0, 8).toUpperCase()}'
           : 'RPT-SUBMITTED';
 
+      _submitted = true;
+      _draft.clear();
       setState(() {
         _complaintId = shortId;
         _step = 3;
