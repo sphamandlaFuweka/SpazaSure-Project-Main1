@@ -32,6 +32,12 @@ class _NotificationSettingsScreenState
   List<Map<String, dynamic>>? _categories;
   bool _savingCategories = false;
 
+  // Quiet hours: alerts wait in the inbox between these times (South African time)
+  bool? _quietOn;
+  String _quietFrom = '21:00';
+  String _quietTo = '06:00';
+  bool _savingQuiet = false;
+
   bool get _isCustomer =>
       context.read<AuthProvider>().session?.role == 'customer';
 
@@ -58,6 +64,14 @@ class _NotificationSettingsScreenState
   Future<void> _loadCategories() async {
     try {
       final res = await ApiService.get('/shop/notifications/preferences');
+      final quiet = (res['data'] as Map?)?['quietHours'];
+      if (quiet is Map && mounted) {
+        setState(() {
+          _quietOn = quiet['on'] == true;
+          _quietFrom = quiet['from']?.toString() ?? _quietFrom;
+          _quietTo = quiet['to']?.toString() ?? _quietTo;
+        });
+      }
       final list = (res['data'] as Map?)?['categories'];
       if (list is List && mounted) {
         setState(
@@ -208,6 +222,58 @@ class _NotificationSettingsScreenState
     }
   }
 
+  Future<void> _saveQuiet({bool? on, String? from, String? to}) async {
+    final previous = (_quietOn, _quietFrom, _quietTo);
+    setState(() {
+      _savingQuiet = true;
+      _quietOn = on ?? _quietOn;
+      _quietFrom = from ?? _quietFrom;
+      _quietTo = to ?? _quietTo;
+    });
+    try {
+      await ApiService.put('/shop/notifications/preferences', {
+        'quietHoursOn': _quietOn,
+        'quietFrom': _quietFrom,
+        'quietTo': _quietTo,
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _quietOn = previous.$1;
+          _quietFrom = previous.$2;
+          _quietTo = previous.$3;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save quiet hours. $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingQuiet = false);
+    }
+  }
+
+  Future<void> _pickQuietTime({required bool start}) async {
+    final current = (start ? _quietFrom : _quietTo).split(':');
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.tryParse(current.first) ?? (start ? 21 : 6),
+        minute: int.tryParse(current.last) ?? 0,
+      ),
+      helpText: start ? 'Quiet from' : 'Quiet until',
+    );
+    if (picked == null || !mounted) return;
+    final value =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    if (value == (start ? _quietTo : _quietFrom)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Start and end can't be the same time.")),
+      );
+      return;
+    }
+    await _saveQuiet(from: start ? value : null, to: start ? null : value);
+  }
+
   Future<void> _openPhoneSettings() async {
     final opened = await AlertFeedback.openPhoneSettings();
     if (!opened && mounted) {
@@ -284,6 +350,61 @@ class _NotificationSettingsScreenState
                   Text(
                     'Switched-off alerts still appear in your notification inbox. '
                     'Your choice is saved to your account, so it follows you to a new phone.',
+                    style: AppTextStyles.caption,
+                  ),
+                ],
+                if (_quietOn != null) ...[
+                  const SizedBox(height: 24),
+                  _heading('Quiet hours'),
+                  _card([
+                    SwitchListTile(
+                      secondary: const Icon(Icons.bedtime_outlined),
+                      title: const Text('Quiet hours'),
+                      subtitle: Text(
+                        _quietOn!
+                            ? 'No alerts or SMS from $_quietFrom to $_quietTo'
+                            : 'Hold alerts overnight, e.g. 21:00 to 06:00',
+                      ),
+                      value: _quietOn!,
+                      onChanged: _savingQuiet
+                          ? null
+                          : (on) => _saveQuiet(on: on),
+                    ),
+                    if (_quietOn!) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.nights_stay_outlined),
+                        title: const Text('From'),
+                        trailing: Text(
+                          _quietFrom,
+                          style: AppTextStyles.body.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        onTap: _savingQuiet
+                            ? null
+                            : () => _pickQuietTime(start: true),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.wb_sunny_outlined),
+                        title: const Text('Until'),
+                        trailing: Text(
+                          _quietTo,
+                          style: AppTextStyles.body.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        onTap: _savingQuiet
+                            ? null
+                            : () => _pickQuietTime(start: false),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Alerts that arrive in quiet hours wait in your inbox. Account and safety '
+                    'notices, and urgent alerts, still come through.',
                     style: AppTextStyles.caption,
                   ),
                 ],

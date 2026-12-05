@@ -29,6 +29,11 @@ public class User : BaseEntity
     /// separated, e.g. "group_buy,news". They still land in the app's inbox. Null = all on.
     /// </summary>
     public string? MutedNotificationTypes { get; set; }
+    /// <summary>
+    /// Quiet hours in South African time, "HH:mm-HH:mm" (e.g. "21:00-06:00"); null = off. During
+    /// them, phone alerts and SMS wait in the inbox, except account and safety notices.
+    /// </summary>
+    public string? QuietHours { get; set; }
     public string? ProfilePhotoUrl { get; set; }
 
     // Dashboard staff (role "admin") only.

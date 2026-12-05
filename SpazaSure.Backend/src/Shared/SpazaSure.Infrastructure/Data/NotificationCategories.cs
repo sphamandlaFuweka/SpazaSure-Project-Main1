@@ -38,6 +38,46 @@ public static class NotificationCategories
         return kept.Count == 0 ? null : string.Join(',', kept);
     }
 
+    /// <summary>
+    /// "HH:mm-HH:mm" quiet hours as start and end, or null when off or not readable. The end
+    /// may be on the next day ("21:00-06:00").
+    /// </summary>
+    public static (TimeOnly From, TimeOnly To)? ParseQuietHours(string? value)
+    {
+        var parts = (value ?? "").Split('-', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 ||
+            !TimeOnly.TryParseExact(parts[0], "HH:mm", out var from) ||
+            !TimeOnly.TryParseExact(parts[1], "HH:mm", out var to) ||
+            from == to)
+            return null;
+        return (from, to);
+    }
+
+    /// <summary>The saved form, "21:00-06:00", or null to switch quiet hours off.</summary>
+    public static string? FormatQuietHours(string? from, string? to)
+    {
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return null;
+        var value = $"{from.Trim()}-{to.Trim()}";
+        return ParseQuietHours(value) is null ? null : value;
+    }
+
+    /// <summary>Whether [utcNow] falls inside the quiet hours, read in South African time.</summary>
+    public static bool InQuietHours(string? quietHours, DateTime utcNow)
+    {
+        if (ParseQuietHours(quietHours) is not { } q) return false;
+        var now = TimeOnly.FromDateTime(utcNow.AddHours(2));
+        return q.From < q.To
+            ? now >= q.From && now < q.To
+            : now >= q.From || now < q.To;
+    }
+
+    /// <summary>
+    /// Whether a notification waits quietly in the inbox now: a kind that can be muted, during
+    /// the person's quiet hours. Account and safety notices always get through.
+    /// </summary>
+    public static bool HeldForQuietHours(string? quietHours, string? type, DateTime utcNow) =>
+        For(type) is not { CanMute: false } && InQuietHours(quietHours, utcNow);
+
     /// <summary>Whether this person muted this type of notification on their phone.</summary>
     public static bool IsMuted(string? mutedSetting, string? type) =>
         For(type) is { CanMute: true } category && Parse(mutedSetting).Contains(category.Key);

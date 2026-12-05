@@ -148,7 +148,7 @@ public class RabbitMqConsumer : BackgroundService
             // here never stores the notification twice.
             var pushed = false;
             // Kinds of notification the person muted in Settings stay in the inbox only
-            var muted = await IsMutedAsync(evt.SupplierId, notification.Type);
+            var muted = await IsMutedAsync(evt.SupplierId, notification.Type, notification.Priority == "high");
             if (muted)
                 _logger.LogInformation("{Type} is muted by {UserId}: inbox only", notification.Type, evt.SupplierId);
             if (_push.Enabled && !muted)
@@ -199,16 +199,19 @@ public class RabbitMqConsumer : BackgroundService
     }
 
     /// <summary>Whether this person muted this kind of notification on their phone.</summary>
-    private async Task<bool> IsMutedAsync(string? userId, string? type)
+    private async Task<bool> IsMutedAsync(string? userId, string? type, bool urgent)
     {
         if (!Guid.TryParse(userId, out var id)) return false;
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<SpazaSure.Infrastructure.Data.SpazaSureDbContext>();
-            var setting = await db.Users.AsNoTracking().Where(u => u.Id == id)
-                .Select(u => u.MutedNotificationTypes).FirstOrDefaultAsync();
-            return SpazaSure.Infrastructure.Data.NotificationCategories.IsMuted(setting, type);
+            var user = await db.Users.AsNoTracking().Where(u => u.Id == id)
+                .Select(u => new { u.MutedNotificationTypes, u.QuietHours }).FirstOrDefaultAsync();
+            if (user is null) return false;
+            // Switched off in Settings, or quiet hours (urgent alerts still get through)
+            return SpazaSure.Infrastructure.Data.NotificationCategories.IsMuted(user.MutedNotificationTypes, type)
+                || (!urgent && SpazaSure.Infrastructure.Data.NotificationCategories.HeldForQuietHours(user.QuietHours, type, DateTime.UtcNow));
         }
         catch (Exception ex)
         {

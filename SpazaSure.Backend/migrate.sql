@@ -2401,4 +2401,11 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261205193215_AddMutedNotificationTypes', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Quiet hours ("21:00-06:00", South African time): phone alerts and SMS wait in the inbox
+ALTER TABLE users ADD COLUMN IF NOT EXISTS quiet_hours text;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261205201732_AddQuietHours', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;
