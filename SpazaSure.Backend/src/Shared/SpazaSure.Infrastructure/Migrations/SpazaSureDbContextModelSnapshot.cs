@@ -4463,6 +4463,10 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("mfa_secret");
 
+                    b.Property<string>("MutedNotificationTypes")
+                        .HasColumnType("text")
+                        .HasColumnName("muted_notification_types");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
                         .HasColumnName("password_hash");

@@ -2394,4 +2394,11 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261203111329_AddSmsUpdatesSwitch', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Kinds of notification a person has muted on their phone (push and SMS); they still reach the inbox
+ALTER TABLE users ADD COLUMN IF NOT EXISTS muted_notification_types text;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261205193215_AddMutedNotificationTypes', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

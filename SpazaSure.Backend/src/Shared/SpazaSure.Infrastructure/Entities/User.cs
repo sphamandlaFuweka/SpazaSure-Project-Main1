@@ -24,6 +24,11 @@ public class User : BaseEntity
     public DateTime? EmailUnsubscribedAt { get; set; }
     /// <summary>When the person switched off SMS updates (orders, payouts, account); null = on.</summary>
     public DateTime? SmsUpdatesOffAt { get; set; }
+    /// <summary>
+    /// Kinds of notification this person doesn't want on their phone (push and SMS), comma
+    /// separated, e.g. "group_buy,news". They still land in the app's inbox. Null = all on.
+    /// </summary>
+    public string? MutedNotificationTypes { get; set; }
     public string? ProfilePhotoUrl { get; set; }
 
     // Dashboard staff (role "admin") only.

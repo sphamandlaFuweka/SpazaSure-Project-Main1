@@ -27,6 +27,10 @@ class _NotificationSettingsScreenState
   bool? _smsUpdates; // order, payment and account texts; null while loading
   bool _savingSmsUpdates = false;
 
+  /// The kinds of notification and whether each reaches the phone; null while loading
+  List<Map<String, dynamic>>? _categories;
+  bool _savingCategories = false;
+
   bool get _isCustomer =>
       context.read<AuthProvider>().session?.role == 'customer';
 
@@ -47,6 +51,58 @@ class _NotificationSettingsScreenState
     }
     _loadSmsOffers();
     _loadSmsUpdates();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final res = await ApiService.get('/shop/notifications/preferences');
+      final list = (res['data'] as Map?)?['categories'];
+      if (list is List && mounted) {
+        setState(
+          () => _categories = [
+            for (final c in list) Map<String, dynamic>.from(c as Map),
+          ],
+        );
+      }
+    } catch (_) {
+      // Leave the section hidden when it can't be loaded
+    }
+  }
+
+  /// Turns one kind of notification on or off for this phone (and any other the
+  /// person signs in on). Saved on the account; put back if it can't be saved.
+  Future<void> _setCategory(String key, bool on) async {
+    final previous = [
+      for (final c in _categories!) Map<String, dynamic>.from(c),
+    ];
+    setState(() {
+      _savingCategories = true;
+      for (final c in _categories!) {
+        if (c['key'] == key) c['on'] = on;
+      }
+    });
+    try {
+      await ApiService.put('/shop/notifications/preferences', {
+        'muted': [
+          for (final c in _categories!)
+            if (c['canMute'] == true && c['on'] != true) c['key'],
+        ],
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _categories = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingCategories = false);
+    }
   }
 
   Future<void> _loadSmsUpdates() async {
@@ -199,6 +255,36 @@ class _NotificationSettingsScreenState
                     },
                   ),
                 ]),
+                if (_categories != null) ...[
+                  const SizedBox(height: 24),
+                  _heading('Alerts on my phone'),
+                  _card([
+                    for (var i = 0; i < _categories!.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      SwitchListTile(
+                        title: Text(_categories![i]['label']?.toString() ?? ''),
+                        subtitle: Text(
+                          _categories![i]['description']?.toString() ?? '',
+                        ),
+                        value: _categories![i]['on'] == true,
+                        onChanged:
+                            _categories![i]['canMute'] != true ||
+                                _savingCategories
+                            ? null
+                            : (on) => _setCategory(
+                                _categories![i]['key'].toString(),
+                                on,
+                              ),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Switched-off alerts still appear in your notification inbox. '
+                    'Your choice is saved to your account, so it follows you to a new phone.',
+                    style: AppTextStyles.caption,
+                  ),
+                ],
                 const SizedBox(height: 24),
                 _heading('While the app is closed'),
                 _card([

@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using SpazaSure.NotificationService.Data;
@@ -146,7 +147,11 @@ public class RabbitMqConsumer : BackgroundService
             // Phone notification (works while the app is closed). Already acked, so a failure
             // here never stores the notification twice.
             var pushed = false;
-            if (_push.Enabled)
+            // Kinds of notification the person muted in Settings stay in the inbox only
+            var muted = await IsMutedAsync(evt.SupplierId, notification.Type);
+            if (muted)
+                _logger.LogInformation("{Type} is muted by {UserId}: inbox only", notification.Type, evt.SupplierId);
+            if (_push.Enabled && !muted)
             {
                 try
                 {
@@ -162,7 +167,7 @@ public class RabbitMqConsumer : BackgroundService
             }
 
             // Important updates go by SMS to people the push couldn't reach (no app, or notifications off)
-            if (!pushed && SmsNotifier.Qualifies(args.RoutingKey) && _sms.Enabled)
+            if (!pushed && !muted && SmsNotifier.Qualifies(args.RoutingKey) && _sms.Enabled)
             {
                 try
                 {
@@ -191,5 +196,25 @@ public class RabbitMqConsumer : BackgroundService
         try { _channel?.Close(); } catch { }
         try { _connection?.Close(); } catch { }
         base.Dispose();
+    }
+
+    /// <summary>Whether this person muted this kind of notification on their phone.</summary>
+    private async Task<bool> IsMutedAsync(string? userId, string? type)
+    {
+        if (!Guid.TryParse(userId, out var id)) return false;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<SpazaSure.Infrastructure.Data.SpazaSureDbContext>();
+            var setting = await db.Users.AsNoTracking().Where(u => u.Id == id)
+                .Select(u => u.MutedNotificationTypes).FirstOrDefaultAsync();
+            return SpazaSure.Infrastructure.Data.NotificationCategories.IsMuted(setting, type);
+        }
+        catch (Exception ex)
+        {
+            // When in doubt, send it
+            _logger.LogWarning(ex, "Could not read notification choices for {UserId}", userId);
+            return false;
+        }
     }
 }
