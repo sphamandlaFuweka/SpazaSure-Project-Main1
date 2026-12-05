@@ -157,6 +157,36 @@ class NotificationService {
     } catch (_) {}
   }
 
+  static Set<String>? _mutedTypes;
+  static DateTime? _mutedTypesAt;
+
+  /// The notification types this person switched off in Settings, kept for five minutes.
+  /// Empty when they can't be read, so nothing is hidden by mistake.
+  static Future<Set<String>> mutedTypes() async {
+    final at = _mutedTypesAt;
+    if (_mutedTypes != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 5)) {
+      return _mutedTypes!;
+    }
+    try {
+      final res = await ApiService.get('/shop/notifications/preferences');
+      final list = (res['data'] as Map?)?['categories'] as List? ?? const [];
+      _mutedTypes = {
+        for (final c in list)
+          if (c is Map && c['on'] == false)
+            for (final t in (c['types'] as List? ?? const [])) t.toString(),
+      };
+      _mutedTypesAt = DateTime.now();
+      return _mutedTypes!;
+    } catch (_) {
+      return _mutedTypes ?? const {};
+    }
+  }
+
+  /// Read the choices again next time (after they change in Settings).
+  static void forgetMutedTypes() => _mutedTypesAt = null;
+
   /// Puts a notification back to unread
   static Future<void> markAsUnread(String id) async {
     try {

@@ -48,6 +48,8 @@ public class NotificationPreferencesController(SpazaSureDbContext db) : Controll
                 c.Label,
                 c.Description,
                 c.CanMute,
+                // The notification types in this kind, so the app can quiet its own pop-ups too
+                c.Types,
                 on = !c.CanMute || !muted.Contains(c.Key),
             }),
         };

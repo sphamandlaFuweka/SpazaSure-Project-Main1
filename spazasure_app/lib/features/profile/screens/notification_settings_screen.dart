@@ -6,6 +6,7 @@ import 'package:spazasure_app/core/constants/app_text_styles.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/providers/auth_provider.dart';
 import 'package:spazasure_app/services/api_service.dart';
+import 'package:spazasure_app/services/notification_service.dart';
 
 /// Sound and vibration for alerts. While the app is open SpazaSure plays them itself (these
 /// switches); while it is closed Android does, so those are set in the phone's settings.
@@ -83,6 +84,7 @@ class _NotificationSettingsScreenState
       }
     });
     try {
+      NotificationService.forgetMutedTypes();
       await ApiService.put('/shop/notifications/preferences', {
         'muted': [
           for (final c in _categories!)

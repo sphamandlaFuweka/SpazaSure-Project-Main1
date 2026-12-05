@@ -121,9 +121,14 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
 
       final seen = _seen;
       if (seen != null) {
+        // Kinds switched off in Settings stay in the inbox without popping up
+        final muted = await NotificationService.mutedTypes();
         // Oldest first, and at most three at once so a backlog doesn't flood the screen
         final fresh = items
-            .where((n) => !n.isRead && !seen.contains(n.id))
+            .where(
+              (n) =>
+                  !n.isRead && !seen.contains(n.id) && !muted.contains(n.type),
+            )
             .take(3)
             .toList()
             .reversed;
