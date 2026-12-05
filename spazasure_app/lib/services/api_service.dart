@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart'
         kIsWeb,
         kReleaseMode,
         defaultTargetPlatform,
-        TargetPlatform;
+        TargetPlatform,
+        ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,6 +94,10 @@ class ApiService {
 
   /// Sends a request; on 401 renews the session once and retries. If renewal fails the
   /// person is signed out, so screens don't keep failing while looking signed in.
+  /// True after a request couldn't reach the server, false again once one gets through.
+  /// The offline banner listens to it.
+  static final ValueNotifier<bool> offline = ValueNotifier(false);
+
   static Future<Map<String, dynamic>> _send(
     String path,
     Future<http.Response> Function(Map<String, String> headers) request, {
@@ -102,6 +107,7 @@ class ApiService {
   }) async {
     try {
       var res = await request(await _headers(auth: auth)).timeout(timeout);
+      offline.value = false;
       final isAuthCall = path.contains('/auth/');
       if (res.statusCode == 401 && auth && !isAuthCall) {
         if (await _refreshSession()) {
@@ -120,6 +126,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       debugPrint('[API] $path error: $e');
+      offline.value = true;
       throw ApiException(offlineMessage, 0);
     }
   }

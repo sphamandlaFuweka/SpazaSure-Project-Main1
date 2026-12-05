@@ -23,6 +23,7 @@ import 'features/delivery/screens/delivery_tracking_screen.dart';
 import 'features/compliance/screens/compliance_screen.dart';
 import 'core/widgets/notification_popup_host.dart';
 import 'core/widgets/play_store_update_prompt.dart';
+import 'core/widgets/offline_banner.dart';
 import 'features/chat/screens/inbox_screen.dart';
 import 'features/shop_verification/my_sticker_screen.dart';
 import 'features/shop_verification/shop_verify_screen.dart';
@@ -114,7 +115,8 @@ class SpazaSureApp extends StatelessWidget {
         navigatorKey: appNavigatorKey,
         child: NotificationPopupHost(
           navigatorKey: appNavigatorKey,
-          child: child ?? const SizedBox.shrink(),
+          // A bar across the top while the app can't reach SpazaSure
+          child: OfflineBanner(child: child ?? const SizedBox.shrink()),
         ),
       ),
       initialRoute: '/splash',
