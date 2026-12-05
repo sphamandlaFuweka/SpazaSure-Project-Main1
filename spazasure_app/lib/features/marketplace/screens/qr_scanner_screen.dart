@@ -44,6 +44,9 @@ class _QrScannerScreenState extends State<QrScannerScreen>
   bool _reading = false;
   PackagingScan? _packaging;
   String? _packagingError;
+
+  /// Why the full photo check didn't run, shown above the phone's own reading
+  String? _packagingNote;
   Map<String, dynamic>? _product;
   String? _error;
   String? _lastScanned;
@@ -110,6 +113,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       _error = null;
       _code = null;
       _packagingResult = null;
+      _packagingNote = null;
       _lastScanned = null;
     });
   }
@@ -371,6 +375,8 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                             _code!.kind == ScannedCodeKind.gs1 ||
                             _code!.warnings.isNotEmpty))
                       ScannedCodeCard(code: _code!),
+                    if (_packagingResult != null && _packagingNote != null)
+                      _PhotoCheckNote(_packagingNote!),
                     if (_packagingResult != null)
                       PackagingAnalysisResult(
                         result: _packagingResult!,
@@ -697,12 +703,19 @@ class _QrScannerScreenState extends State<QrScannerScreen>
           setState(
             () => _packagingError = unavailable == 'daily_limit'
                 ? 'You have used today\'s photo checks. The phone could not read any text in this one; try again in better light.'
+                : _photoCheckOff(unavailable)
+                ? 'Our photo check is off for a moment, and your phone couldn\'t read any text on this pack. Scan the barcode instead, or try the photo again later.'
                 : 'No text could be read from that photo. Try again closer, in good light.',
           );
           return;
         }
         result = PackagingInsights.analyze(scan);
       }
+      final note = unavailable == null
+          ? null
+          : unavailable == 'daily_limit'
+          ? 'You\'ve used today\'s full photo checks, so this is what your phone could read. The full check is back tomorrow.'
+          : 'Our full photo check isn\'t available right now, so this is what your phone could read. Scan the barcode too, to be sure.';
       if (!mounted) return;
       AnalyticsService.productScan(
         method: 'packaging',
@@ -713,6 +726,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
         _packaging = scan;
         _packagingPhoto = photo;
         _packagingResult = result;
+        _packagingNote = note;
         _code = null;
         _product = null;
         _error = null;
@@ -1034,4 +1048,37 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
+}
+
+/// The photo check couldn't run for a reason on our side (busy, out of credit, offline).
+bool _photoCheckOff(String? reason) =>
+    reason != null && reason != 'daily_limit' && reason != 'declined';
+
+/// Says plainly that the result below is the phone's own reading, not the full check.
+class _PhotoCheckNote extends StatelessWidget {
+  final String text;
+  const _PhotoCheckNote(this.text);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.accentTint,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.info_outline_rounded,
+          color: AppColors.primary,
+          size: 20,
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(height: 1.4))),
+      ],
+    ),
+  );
 }

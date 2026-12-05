@@ -4,6 +4,7 @@ import 'package:spazasure_app/core/constants/app_text_styles.dart';
 import 'package:spazasure_app/features/customer/screens/safety_basics_screen.dart';
 import 'package:spazasure_app/features/marketplace/screens/qr_scanner_screen.dart';
 import 'package:spazasure_app/features/notifications/screens/report_screen.dart';
+import 'package:spazasure_app/services/api_service.dart';
 
 /// Opens the Kwazi chatbot as a popup over the current screen.
 Future<void> showKwaziChat(BuildContext context) => showModalBottomSheet<void>(
@@ -234,12 +235,65 @@ class _KwaziChatSheetState extends State<_KwaziChatSheet> {
     nav.push(MaterialPageRoute(builder: (_) => const SafetyBasicsScreen()));
   }
 
-  // Free-text questions are matched to the closest FAQ by keyword.
-  void _askFreeText(String text) {
+  // Typed questions go to Kwazi on the server (Claude), which can answer anything about
+  // product safety in the person's own language. If that isn't available (offline, busy,
+  // or the daily allowance is used up), the closest built-in answer is given instead.
+  Future<void> _askFreeText(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _typing) return;
     _input.clear();
     _userSays(trimmed);
+    setState(() => _typing = true);
+    _scrollToEnd();
+
+    Map<String, dynamic>? answer;
+    try {
+      final history = _messages
+          .where((m) => m.text.trim().isNotEmpty)
+          .toList()
+          .reversed
+          .take(12)
+          .toList()
+          .reversed
+          .map((m) => {'role': m.fromUser ? 'user' : 'kwazi', 'text': m.text})
+          .toList();
+      final res = await ApiService.post('/customer/verify/kwazi', {
+        'messages': history,
+      });
+      final data = res['data'];
+      if (data is Map && data['source'] == 'claude') {
+        answer = Map<String, dynamic>.from(data);
+      }
+    } catch (_) {
+      // Offline or the server didn't answer: use the built-in answers below
+    }
+    if (!mounted) return;
+    setState(() => _typing = false);
+
+    if (answer != null) {
+      _botSay(
+        _Message(
+          answer['reply']?.toString() ?? '',
+          actions: [
+            if (answer['offerScan'] == true)
+              _Action(
+                'Scan the product',
+                Icons.qr_code_scanner_rounded,
+                _openScanner,
+              ),
+            if (answer['offerReport'] == true) _reportAction(),
+          ],
+        ),
+        then: _afterAnswer,
+        delay: 150,
+      );
+      return;
+    }
+    _answerFromList(trimmed);
+  }
+
+  // The built-in answers: the closest FAQ by keyword.
+  void _answerFromList(String trimmed) {
     final q = trimmed.toLowerCase();
     _Faq? best;
     var bestScore = 0;
@@ -511,7 +565,7 @@ class _KwaziChatSheetState extends State<_KwaziChatSheet> {
               textInputAction: TextInputAction.send,
               onSubmitted: _askFreeText,
               decoration: const InputDecoration(
-                hintText: 'Ask Kwazi about a product',
+                hintText: 'Ask Kwazi anything, in any language',
               ),
             ),
           ),
