@@ -819,7 +819,8 @@ export const supplierFeedbackApi = {
 
 // Admin Orders (all platform orders)
 export const adminOrdersApi = {
-  list: async (params?: { page?: number; pageSize?: number; status?: string; search?: string }) => {
+  /** from/to (ISO, UTC) limit the list and its summary to orders placed in that period */
+  list: async (params?: { page?: number; pageSize?: number; status?: string; search?: string; from?: string; to?: string }) => {
     const res = await api.get('/admin/orders', { params });
     const d = res.data?.data ?? res.data;
     return {

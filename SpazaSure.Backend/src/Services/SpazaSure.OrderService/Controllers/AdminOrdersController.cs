@@ -46,7 +46,10 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? status = null,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null,
+        // Optional period for the dashboard: orders placed from (inclusive) to (exclusive), UTC
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null)
     {
         var query = db.Orders
             .Include(o => o.Shop)
@@ -56,6 +59,8 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
 
         if (!string.IsNullOrEmpty(status) && status != "all")
             query = query.Where(o => o.Status == status);
+        if (from is { } start) query = query.Where(o => o.CreatedAt >= start);
+        if (to is { } end) query = query.Where(o => o.CreatedAt < end);
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -118,15 +123,17 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
             })
             .ToListAsync();
 
-        // Summary stats
-        var allOrders = await db.Orders.ToListAsync();
+        // Summary for the same period, worked out by the database rather than loading every order
+        var period = db.Orders.AsQueryable();
+        if (from is { } periodStart) period = period.Where(o => o.CreatedAt >= periodStart);
+        if (to is { } periodEnd) period = period.Where(o => o.CreatedAt < periodEnd);
         var summary = new
         {
-            totalOrders = allOrders.Count,
-            pendingCount = allOrders.Count(o => o.Status == "pending"),
-            disputedCount = allOrders.Count(o => o.Status == "disputed"),
-            deliveredRevenue = allOrders.Where(o => o.Status == "delivered").Sum(o => o.TotalAmount),
-            totalPlatformFees = allOrders.Sum(o => o.PlatformCommission)
+            totalOrders = await period.CountAsync(),
+            pendingCount = await period.CountAsync(o => o.Status == "pending"),
+            disputedCount = await period.CountAsync(o => o.Status == "disputed"),
+            deliveredRevenue = await period.Where(o => o.Status == "delivered").SumAsync(o => (decimal?)o.TotalAmount) ?? 0m,
+            totalPlatformFees = await period.SumAsync(o => (decimal?)o.PlatformCommission) ?? 0m,
         };
 
         return Ok(ApiResponse<object>.Ok(new { total, page, pageSize, items, summary }));

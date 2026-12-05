@@ -12,6 +12,34 @@ import api from '../../services/api';
 import { Spinner } from '../../components/ui';
 import { formatCurrency } from '../../utils';
 
+/** The period the order figures cover, and the same length of time before it to compare with. */
+type Period = '7d' | '30d' | 'month' | 'all';
+const PERIODS: { key: Period; label: string }[] = [
+  { key: '7d', label: 'Last 7 days' },
+  { key: '30d', label: 'Last 30 days' },
+  { key: 'month', label: 'This month' },
+  { key: 'all', label: 'All time' },
+];
+const PERIOD_KEY = 'admin-dashboard-period';
+
+function periodRange(period: Period, now = new Date()): { from?: Date; to?: Date; prevFrom?: Date; prevTo?: Date } {
+  if (period === 'all') return {};
+  const to = now;
+  const from = period === 'month'
+    ? new Date(now.getFullYear(), now.getMonth(), 1)
+    : new Date(now.getTime() - (period === '7d' ? 7 : 30) * 86_400_000);
+  const length = to.getTime() - from.getTime();
+  return { from, to, prevFrom: new Date(from.getTime() - length), prevTo: from };
+}
+
+/** "+12% vs previous period", or null when there is nothing to compare. */
+function change(current: number, previous: number | undefined): string | null {
+  if (previous === undefined) return null;
+  if (previous === 0) return current > 0 ? 'new this period' : null;
+  const pct = Math.round(((current - previous) / previous) * 100);
+  return `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs previous`;
+}
+
 interface DashboardData {
   totalSuppliers: number;
   verifiedSuppliers: number;
@@ -24,6 +52,8 @@ interface DashboardData {
   pendingOrders: number;
   deliveredRevenue: number;
   platformFees: number;
+  /** The previous period's figures, when a period is chosen */
+  previous?: { totalOrders: number; platformFees: number };
   recentSuppliers: Array<{
     id: string;
     companyName: string;
@@ -40,6 +70,18 @@ export default function AdminDashboardPage() {
 
   const [failed, setFailed] = useState<string[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [period, setPeriod] = useState<Period>(() => {
+    try {
+      const saved = localStorage.getItem(PERIOD_KEY) as Period | null;
+      return saved && PERIODS.some((p) => p.key === saved) ? saved : '30d';
+    } catch {
+      return '30d';
+    }
+  });
+  const choosePeriod = (next: Period) => {
+    try { localStorage.setItem(PERIOD_KEY, next); } catch { /* remembered for this visit only */ }
+    setPeriod(next);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -50,14 +92,18 @@ export default function AdminDashboardPage() {
       };
 
       // Each request is independent; one failing service shouldn't blank the whole dashboard
-      const [suppRes, pendingSuppRes, docsRes, productsRes, pendingProductsRes, ordersRes, reportsRes] = await Promise.allSettled([
+      const range = periodRange(period);
+      const [suppRes, pendingSuppRes, docsRes, productsRes, pendingProductsRes, ordersRes, reportsRes, previousRes] = await Promise.allSettled([
         adminSuppliersApi.list({ pageSize: 5 }),
         adminSuppliersApi.list({ status: 'pending', pageSize: 1 }),
         api.get('/compliance/documents', { params: { status: 'pending' } }),
         adminProductsApi.list({ status: 'active', pageSize: 1 }),
         adminProductsApi.list({ status: 'pending_approval', pageSize: 1 }),
-        adminOrdersApi.list({ pageSize: 1 }),
+        adminOrdersApi.list({ pageSize: 1, from: range.from?.toISOString(), to: range.to?.toISOString() }),
         adminReportsApi.list({ status: 'submitted', pageSize: 1 }),
+        range.prevFrom
+          ? adminOrdersApi.list({ pageSize: 1, from: range.prevFrom.toISOString(), to: range.prevTo?.toISOString() })
+          : Promise.resolve(null),
       ]);
       if (cancelled) return;
 
@@ -71,6 +117,7 @@ export default function AdminDashboardPage() {
       const pendingProducts = pendingProductsRes.status === 'fulfilled' ? pendingProductsRes.value.total : 0;
       const orderSummary = ordersRes.status === 'fulfilled' ? ordersRes.value.summary as any : (failures.push('orders'), {});
       const pendingReports = reportsRes.status === 'fulfilled' ? reportsRes.value.total : 0;
+      const previousSummary = previousRes.status === 'fulfilled' && previousRes.value ? previousRes.value.summary as any : null;
 
       setFailed(failures);
       setData({
@@ -85,6 +132,9 @@ export default function AdminDashboardPage() {
         pendingOrders: Number(orderSummary?.pendingCount ?? 0),
         deliveredRevenue: Number(orderSummary?.deliveredRevenue ?? 0),
         platformFees: Number(orderSummary?.totalPlatformFees ?? 0),
+        previous: previousSummary
+          ? { totalOrders: Number(previousSummary.totalOrders ?? 0), platformFees: Number(previousSummary.totalPlatformFees ?? 0) }
+          : undefined,
         recentSuppliers: suppliers.items.slice(0, 5).map((s: any) => ({
           id: s.id,
           companyName: s.companyName ?? '',
@@ -97,7 +147,7 @@ export default function AdminDashboardPage() {
     };
     fetchData();
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, period]);
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -173,6 +223,29 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* Which period the order and fee figures cover */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-bold text-gray-700">
+          Orders and fees: <span className="text-brand-blue">{PERIODS.find((p) => p.key === period)?.label}</span>
+        </p>
+        <div role="group" aria-label="Period" className="inline-flex rounded-xl border border-gray-200 bg-white p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => choosePeriod(p.key)}
+              aria-pressed={period === p.key}
+              className={clsx(
+                'px-3 py-1.5 text-xs font-bold rounded-lg transition-colors',
+                period === p.key ? 'bg-brand-blue text-white' : 'text-gray-600 hover:bg-gray-100'
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* ═══ KPI CARDS — CLICKABLE ═══ */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {([
@@ -180,8 +253,8 @@ export default function AdminDashboardPage() {
           { label: 'Pending Verifications', value: d.pendingVerifications.toLocaleString(), icon: ShieldCheck, color: 'text-brand-blue', bg: 'bg-brand-yellow', ring: 'hover:ring-amber-200', path: '/admin/suppliers', urgent: d.pendingVerifications > 0 },
           { label: 'Pending Documents',     value: d.pendingDocuments.toLocaleString(), icon: FileText,    color: 'text-white',       bg: 'bg-brand-red',  ring: 'hover:ring-orange-200',  path: '/admin/documents', urgent: d.pendingDocuments > 0 },
           { label: 'Live Products',         value: d.totalProducts.toLocaleString(),    icon: Package,     color: 'text-white',       bg: 'bg-brand-green', ring: 'hover:ring-emerald-200', path: '/admin/products', sub: d.pendingProducts > 0 ? `${d.pendingProducts} awaiting approval` : undefined },
-          { label: 'Total Orders',          value: d.totalOrders.toLocaleString(),      icon: ShoppingCart, color: 'text-brand-blue', bg: 'bg-brand-blue-light',  ring: 'hover:ring-violet-200',  path: '/admin/orders', sub: d.pendingOrders > 0 ? `${d.pendingOrders} pending` : undefined },
-          { label: 'Platform Fees Earned',  value: formatCurrency(d.platformFees),      icon: DollarSign,  color: 'text-brand-green', bg: 'bg-brand-green-light',   ring: 'hover:ring-green-200',   path: '/admin/orders', sub: `${formatCurrency(d.deliveredRevenue)} delivered GMV` },
+          { label: 'Total Orders',          value: d.totalOrders.toLocaleString(),      icon: ShoppingCart, color: 'text-brand-blue', bg: 'bg-brand-blue-light',  ring: 'hover:ring-violet-200',  path: '/admin/orders', sub: [d.pendingOrders > 0 ? `${d.pendingOrders} pending` : null, change(d.totalOrders, d.previous?.totalOrders)].filter(Boolean).join(' · ') || undefined },
+          { label: 'Platform Fees Earned',  value: formatCurrency(d.platformFees),      icon: DollarSign,  color: 'text-brand-green', bg: 'bg-brand-green-light',   ring: 'hover:ring-green-200',   path: '/admin/orders', sub: [`${formatCurrency(d.deliveredRevenue)} delivered GMV`, change(d.platformFees, d.previous?.platformFees)].filter(Boolean).join(' · ') },
         ] as { label: string; value: string; icon: typeof Users; color: string; bg: string; ring: string; path: string; urgent?: boolean; sub?: string }[]).map(({ label, value, icon: Icon, color, bg, ring, path, urgent, sub }) => (
           <button
             key={label}
