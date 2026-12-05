@@ -167,7 +167,12 @@ public class DocumentChecks(SpazaSureDbContext db, DocumentReader reader, EventP
         var (reading, unavailable) = profile.DocType == "proof_of_address" && poaReader is { Enabled: true }
             ? await poaReader.ReadAsync(file, fileName, profile.Address, vendorData)
             : await reader.ReadAsync(file, fileName, DocumentRules.Describe(profile.DocType));
-        if (reading is null) return new CheckResult(null, null, unavailable, null);
+        if (reading is null)
+        {
+            // Claude out of credit or a wrong key: tell the admins (at most every 6 hours)
+            await ClaudeHealth.AlertAdminsIfDueAsync(db, events);
+            return new CheckResult(null, null, unavailable, null);
+        }
 
         var number = profile.DocType switch
         {

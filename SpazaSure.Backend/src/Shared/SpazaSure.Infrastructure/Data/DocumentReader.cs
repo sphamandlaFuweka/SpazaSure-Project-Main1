@@ -97,12 +97,15 @@ public class DocumentReader(IConfiguration config, ILogger<DocumentReader> logge
             if (response.StopReason == "refusal") return (null, "The document could not be read automatically.");
             var json = string.Concat(response.Content.Select(b => b.TryPickText(out var t) ? t.Text : null).Where(t => t is not null));
             var reading = JsonSerializer.Deserialize<DocumentReading>(json, JsonOptions);
+            ClaudeHealth.RecordSuccess();
             if (reading is not null) reading.ReadBy = "claude";
             return reading is null ? (null, "The document could not be read automatically.") : (reading, null);
         }
         catch (AnthropicApiException ex)
         {
             logger.LogError(ex, "Document check failed");
+            // Out of credit or a wrong key is remembered so the admins are told (see DocumentChecks)
+            ClaudeHealth.Record(ex);
             return (null, "The automatic check isn't available right now.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)

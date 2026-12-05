@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Beta.Messages;
+using SpazaSure.Infrastructure.Data;
 
 namespace SpazaSure.ProductService.Services;
 
@@ -190,6 +191,7 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
                 "Anthropic packaging usage for {Attempt} attempt: model {Model}, input tokens {InputTokens}, output tokens {OutputTokens}, estimated cost USD {EstimatedCostUsd}",
                 attempt, response.Model, response.Usage.InputTokens, response.Usage.OutputTokens, estimatedCostUsd);
 
+            ClaudeHealth.RecordSuccess();
             if (response.StopReason == "refusal") return new(null, "declined");
 
             var json = string.Concat(response.Content
@@ -206,7 +208,8 @@ public class PackagingVisionService(IConfiguration config, ILogger<PackagingVisi
         catch (AnthropicApiException ex)
         {
             logger.LogError(ex, "Packaging analysis failed");
-            return new(null, "error");
+            // Out of credit or a wrong key: the admins are told, and the app says the check is off
+            return new(null, ClaudeHealth.Record(ex) ?? "error");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {

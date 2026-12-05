@@ -28,7 +28,8 @@ public class VerifyController(
     OpenFoodFactsService openFoodFactsService,
     PackagingVisionService packagingVision,
     IMemoryCache cache,
-    IConfiguration config) : ControllerBase
+    IConfiguration config,
+    EventPublisher events) : ControllerBase
 {
     private const int MaxPinAttempts = 5;
     // Each photo is a paid vision call, so one account can't run up the bill
@@ -78,7 +79,12 @@ public class VerifyController(
 
         var result = await packagingVision.AnalyzeAsync(buffer.ToArray(), mediaType, text, cancellationToken);
         if (result.Analysis is not { } analysis)
+        {
+            // Out of credit or a wrong key: tell the admins (at most every 6 hours)
+            if (result.Unavailable is ClaudeHealth.OutOfCredit or ClaudeHealth.BadKey)
+                await ClaudeHealth.AlertAdminsIfDueAsync(db, events, cancellationToken);
             return Ok(ApiResponse<object>.Ok(new { source = "unavailable", reason = result.Unavailable }));
+        }
         cache.Set(userKey, usedToday + 1, TimeSpan.FromDays(1));
 
         var checks = new List<PackagingCheck>();
