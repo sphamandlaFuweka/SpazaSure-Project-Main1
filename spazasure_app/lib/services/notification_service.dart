@@ -1,4 +1,9 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:spazasure_app/features/customer/screens/customer_profile_screen.dart';
+import 'package:spazasure_app/features/customer/screens/customer_reports_screen.dart';
+import 'package:spazasure_app/features/customer/screens/student_screen.dart';
+import 'package:spazasure_app/features/profile/screens/profile_screen.dart';
+import 'package:spazasure_app/services/auth_service.dart';
 
 import 'api_service.dart';
 import 'order_service.dart';
@@ -24,17 +29,16 @@ class NotificationService {
   }
 
   /// Screens notifications without an order or chat open, by type.
-  static const _routes = {
-    'wallet': '/wallet',
-    'group_buy': '/group-buy',
-    'compliance': '/compliance',
-  };
+  static const _routes = {'wallet': '/wallet', 'compliance': '/compliance'};
 
   /// Whether a notification of this type has a screen to open.
   static bool canOpen(String type) =>
       type == 'order' ||
       type == 'delivery' ||
       type == 'chat' ||
+      type == 'group_buy' ||
+      type == 'account' ||
+      type == 'report' ||
       _routes.containsKey(type);
 
   /// Button text for the screen a notification opens, e.g. "View order".
@@ -43,7 +47,9 @@ class NotificationService {
     'delivery' => 'Track delivery',
     'chat' => 'Open chat',
     'wallet' => 'Open wallet',
-    'group_buy' => 'View group buy',
+    'group_buy' => 'View the deal',
+    'account' => 'Open my profile',
+    'report' => 'View my reports',
     'compliance' => 'Open my documents',
     _ => 'Open',
   };
@@ -60,6 +66,33 @@ class NotificationService {
     }
     if (type == 'chat') {
       navigator.pushNamed('/inbox', arguments: referenceId);
+      return true;
+    }
+    final customer = (await AuthService.getSession())?.role == 'customer';
+    if (type == 'group_buy') {
+      // Shops open the exact deal; students see their residence's deals
+      if (customer) {
+        navigator.push(
+          MaterialPageRoute(builder: (_) => const StudentScreen()),
+        );
+      } else {
+        navigator.pushNamed('/group-buy', arguments: referenceId);
+      }
+      return true;
+    }
+    if (type == 'account') {
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) =>
+              customer ? const CustomerProfileScreen() : const ProfileScreen(),
+        ),
+      );
+      return true;
+    }
+    if (type == 'report') {
+      navigator.push(
+        MaterialPageRoute(builder: (_) => const CustomerReportsScreen()),
+      );
       return true;
     }
     final route = _routes[type];
@@ -119,6 +152,23 @@ class NotificationService {
     try {
       await ApiService.put('/shop/notifications/$id/read');
     } catch (_) {}
+  }
+
+  /// Puts a notification back to unread
+  static Future<void> markAsUnread(String id) async {
+    try {
+      await ApiService.put('/shop/notifications/$id/unread');
+    } catch (_) {}
+  }
+
+  /// Removes a notification from the list. Returns false when it couldn't be removed.
+  static Future<bool> delete(String id) async {
+    try {
+      await ApiService.delete('/shop/notifications/$id');
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Mark all notifications as read

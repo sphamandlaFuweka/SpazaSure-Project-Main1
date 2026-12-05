@@ -28,10 +28,14 @@ const notificationColors = {
 };
 
 /// Shows the whole notification, with a button to the order, chat or screen it is about.
+/// Shows a notification in full. [onToggleRead] and [onDelete], when given, add
+/// "Mark as unread" and "Delete" to the sheet.
 Future<void> showNotificationDetail(
   BuildContext context,
-  AppNotification notif,
-) {
+  AppNotification notif, {
+  VoidCallback? onToggleRead,
+  VoidCallback? onDelete,
+}) {
   final navigator = Navigator.of(context);
   final color = notificationColors[notif.type] ?? AppColors.textSecondary;
   final canOpen = NotificationService.canOpen(notif.type);
@@ -136,6 +140,44 @@ Future<void> showNotificationDetail(
                 ),
               ),
             ),
+            if (onToggleRead != null || onDelete != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (onToggleRead != null)
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          onToggleRead();
+                        },
+                        icon: Icon(
+                          notif.isRead
+                              ? Icons.mark_email_unread_outlined
+                              : Icons.mark_email_read_outlined,
+                        ),
+                        label: Text(
+                          notif.isRead ? 'Mark as unread' : 'Mark as read',
+                        ),
+                      ),
+                    ),
+                  if (onDelete != null)
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          onDelete();
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Delete'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

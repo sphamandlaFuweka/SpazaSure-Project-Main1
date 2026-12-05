@@ -146,6 +146,31 @@ public class ShopNotificationsController : ControllerBase
         return Ok(new { success = true, message = "Marked as read" });
     }
 
+    /// <summary>Puts a notification back to unread, to come back to it later.</summary>
+    [HttpPut("{id}/unread")]
+    public async Task<IActionResult> MarkAsUnread(Guid id)
+    {
+        var userId = NotificationUser.Get(User);
+        var notification = await _db.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.SupplierId == userId);
+        if (notification == null) return NotFound();
+        notification.IsRead = false;
+        await _db.SaveChangesAsync();
+        return Ok(new { success = true, message = "Marked as unread" });
+    }
+
+    /// <summary>Removes a notification from this person's list.</summary>
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var userId = NotificationUser.Get(User);
+        if (userId.Length == 0) return Unauthorized();
+        var removed = await _db.Notifications
+            .Where(n => n.Id == id && n.SupplierId == userId)
+            .ExecuteDeleteAsync();
+        return removed == 0 ? NotFound() : Ok(new { success = true, message = "Notification deleted" });
+    }
+
     [HttpPut("read-all")]
     public async Task<IActionResult> MarkAllAsRead()
     {
