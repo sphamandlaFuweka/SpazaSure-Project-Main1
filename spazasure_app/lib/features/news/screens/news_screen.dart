@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spazasure_app/core/constants/app_colors.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
+import 'package:spazasure_app/core/widgets/in_app_browser_screen.dart';
 
 class NewsScreen extends StatefulWidget {
   const NewsScreen({super.key});
@@ -136,11 +137,23 @@ class _NewsArticleCard extends StatelessWidget {
 
   const _NewsArticleCard({required this.article});
 
+  // The whole card opens the full story
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Material(
+    color: AppColors.surface,
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => _NewsArticleScreen(article))),
+      child: _card(context),
+    ),
+  );
+
+  Widget _card(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: AppColors.surface,
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: AppColors.primaryTint),
       boxShadow: [
@@ -154,6 +167,10 @@ class _NewsArticleCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (article.video case final video?) ...[
+          _VideoThumbnail(link: video, height: 150),
+          const SizedBox(height: 12),
+        ],
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -212,6 +229,16 @@ class _NewsArticleCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (article.links.isNotEmpty)
+              Text(
+                article.video != null && article.links.length == 1
+                    ? 'Watch ›'
+                    : 'Read more ›',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
           ],
         ),
       ],
@@ -290,12 +317,42 @@ class _SafetyNote extends StatelessWidget {
   );
 }
 
+/// A link from a story to where it was published: an article, a PDF or a video.
+class _NewsLink {
+  final String label;
+  final String url;
+
+  const _NewsLink(this.label, this.url);
+
+  /// The YouTube video's id, or null when the link isn't a YouTube video.
+  String? get youtubeId {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    if (uri.host.contains('youtube.com')) return uri.queryParameters['v'];
+    if (uri.host == 'youtu.be' && uri.pathSegments.isNotEmpty) {
+      return uri.pathSegments.first;
+    }
+    return null;
+  }
+
+  bool get isVideo => youtubeId != null;
+  bool get isPdf =>
+      Uri.tryParse(url)?.path.toLowerCase().endsWith('.pdf') ?? false;
+
+  IconData get icon => isVideo
+      ? Icons.play_circle_fill_rounded
+      : isPdf
+      ? Icons.picture_as_pdf_rounded
+      : Icons.article_rounded;
+}
+
 class _NewsArticle {
   final String category;
   final String date;
   final String title;
   final String summary;
   final String source;
+  final List<_NewsLink> links;
 
   const _NewsArticle({
     required this.category,
@@ -303,7 +360,210 @@ class _NewsArticle {
     required this.title,
     required this.summary,
     required this.source,
+    this.links = const [],
   });
+
+  /// The first video, shown as the story's picture.
+  _NewsLink? get video => links.where((l) => l.isVideo).firstOrNull;
+}
+
+/// The whole story: its videos, what it says, and links to read it in full,
+/// all opened inside SpazaSure.
+class _NewsArticleScreen extends StatelessWidget {
+  final _NewsArticle article;
+
+  const _NewsArticleScreen(this.article);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final videos = article.links.where((l) => l.isVideo).toList();
+    final reads = article.links.where((l) => !l.isVideo).toList();
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: BrandAppBar(title: Text(tr('nav.news'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _CategoryChip(article.category),
+              Text(
+                article.date,
+                style: text.labelMedium?.copyWith(color: AppColors.ink2),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            article.title,
+            style: text.headlineSmall?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final video in videos) ...[
+            _VideoThumbnail(link: video, height: 200),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            article.summary,
+            style: text.bodyLarge?.copyWith(color: AppColors.ink, height: 1.6),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.article_outlined,
+                size: 16,
+                color: AppColors.ink3,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Source: ${article.source}',
+                  style: text.labelMedium?.copyWith(
+                    color: AppColors.ink2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (article.links.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Text(
+              'Read or watch the full story',
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 10),
+            for (final link in [...reads, ...videos]) ...[
+              _LinkButton(link: link),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              'Stories open inside SpazaSure. Tap ✕ at the top to come back.',
+              style: text.bodySmall?.copyWith(color: AppColors.ink3),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String label;
+  const _CategoryChip(this.label);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: AppColors.primaryTint,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
+/// The video's YouTube picture with a play button; tapping plays it in the app.
+class _VideoThumbnail extends StatelessWidget {
+  final _NewsLink link;
+  final double height;
+  const _VideoThumbnail({required this.link, required this.height});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: link.label,
+    child: GestureDetector(
+      onTap: () =>
+          InAppBrowserScreen.open(context, link.url, title: link.label),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                'https://img.youtube.com/vi/${link.youtubeId}/hqdefault.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    Container(color: AppColors.primaryDark),
+              ),
+              Container(color: Colors.black.withValues(alpha: 0.25)),
+              const Center(
+                child: Icon(
+                  Icons.play_circle_fill_rounded,
+                  color: Colors.white,
+                  size: 64,
+                ),
+              ),
+              Positioned(
+                left: 12,
+                bottom: 10,
+                right: 12,
+                child: Text(
+                  link.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _LinkButton extends StatelessWidget {
+  final _NewsLink link;
+  const _LinkButton({required this.link});
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: () =>
+        InAppBrowserScreen.open(context, link.url, title: link.label),
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      alignment: Alignment.centerLeft,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    child: Row(
+      children: [
+        Icon(link.icon, color: AppColors.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            link.label,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+      ],
+    ),
+  );
 }
 
 const _articles = <_NewsArticle>[
@@ -317,6 +577,16 @@ const _articles = <_NewsArticle>[
         'industry-commissioned estimate of illicit trade broadly, not an '
         'official measure or a counterfeit-goods-only figure.',
     source: 'Your Choice Has Power; Econometrix',
+    links: [
+      _NewsLink(
+        'Read the release',
+        'https://ychp.co.za/assets/press-releases/CGCSA-ECMX-Illicit-Trade-Study-press-release-03-09-2026.pdf',
+      ),
+      _NewsLink(
+        'Open the report',
+        'https://ychp.co.za/assets/press-releases/Impact-of-Illicit-Trade-ECMX-28-AUG-2026.pdf',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'South African video report',
@@ -327,6 +597,12 @@ const _articles = <_NewsArticle>[
         'and enforcement systems in connection with the 2024 food-poisoning '
         'incidents.',
     source: 'SABC News',
+    links: [
+      _NewsLink(
+        'Watch the SABC interview',
+        'https://www.youtube.com/watch?v=bW7NTC5DuUM',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Policy update',
@@ -338,6 +614,16 @@ const _articles = <_NewsArticle>[
         'terbufos. Reporting notes that the exact exposure pathway in the '
         '2024 Naledi deaths remained uncertain.',
     source: 'Mail & Guardian; Department of Health advisory',
+    links: [
+      _NewsLink(
+        'Read Mail & Guardian',
+        'https://mg.co.za/the-green-guardian/2026-05-15-agriculture-minister-bans-toxic-pesticide-tied-to-soweto-child-deaths/',
+      ),
+      _NewsLink(
+        'Open the health advisory',
+        'https://www.health.gov.za/wp-content/uploads/2025/12/BANNING-OF-TERBUFOS-advisory.pdf',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Fact-check',
@@ -348,6 +634,12 @@ const _articles = <_NewsArticle>[
         'poisoning deaths and found them to be false. Verify urgent health '
         'claims before sharing them.',
     source: 'Africa Check',
+    links: [
+      _NewsLink(
+        'Read the fact-check',
+        'https://africacheck.org/fact-checks/meta-programme-fact-checks/social-media-reports-more-deaths-south-african-children',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Analysis',
@@ -358,6 +650,12 @@ const _articles = <_NewsArticle>[
         'address the crisis. Their analysis also points to environmental '
         'health capacity and underlying local conditions.',
     source: 'Gauteng City-Region Observatory; The Conversation',
+    links: [
+      _NewsLink(
+        'Read The Conversation',
+        'https://theconversation.com/south-africas-food-poisoning-crisis-the-governments-response-isnt-dealing-with-the-real-issues-245951',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Counterfeit goods',
@@ -368,6 +666,12 @@ const _articles = <_NewsArticle>[
         'food-borne illness investigations. Product authenticity and food '
         'safety are related consumer concerns, but they are not the same issue.',
     source: 'News24',
+    links: [
+      _NewsLink(
+        'Read News24',
+        'https://www.news24.com/life/wellness/counterfeit-crisis-how-south-africas-spaza-shops-shifted-from-food-frights-to-condom-conundrums-20250117',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Official update',
@@ -380,6 +684,20 @@ const _articles = <_NewsArticle>[
         'packet; later reporting noted that the precise exposure pathway '
         'remained unclear.',
     source: 'The Presidency; SABC News; Mail & Guardian',
+    links: [
+      _NewsLink(
+        'Read the government address',
+        'https://www.gov.za/news/speeches/president-cyril-ramaphosa-address-food-borne-illnesses-15-nov-2024',
+      ),
+      _NewsLink(
+        'Watch SABC’s video report',
+        'https://www.youtube.com/watch?v=NcNRwpd4s7A',
+      ),
+      _NewsLink(
+        'Read the later update',
+        'https://mg.co.za/the-green-guardian/2026-05-15-agriculture-minister-bans-toxic-pesticide-tied-to-soweto-child-deaths/',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'Early provincial tally',
@@ -390,6 +708,12 @@ const _articles = <_NewsArticle>[
         'least 441 poisoning cases. These were an early provincial update, '
         'different in date and scope from later national figures.',
     source: 'SAnews',
+    links: [
+      _NewsLink(
+        'Read SAnews',
+        'https://www.sanews.gov.za/south-africa/food-borne-poisoning-claims-23-lives',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'South African video report',
@@ -399,6 +723,12 @@ const _articles = <_NewsArticle>[
         'This report covers authorities inspecting shops and checking '
         'compliance during the 2024 food-poisoning response.',
     source: 'SABC News',
+    links: [
+      _NewsLink(
+        'Watch the SABC report',
+        'https://www.youtube.com/watch?v=tMaCr8PnQjc',
+      ),
+    ],
   ),
   _NewsArticle(
     category: 'News report & video',
@@ -409,5 +739,15 @@ const _articles = <_NewsArticle>[
         'deployed environmental-health practitioners. The report includes '
         'an interview with the Health Minister.',
     source: 'SABC News',
+    links: [
+      _NewsLink(
+        'Read the SABC report',
+        'https://www.sabcnews.com/sabcnews/authorities-investigating-spaza-shop-food-poisoning-cases/',
+      ),
+      _NewsLink(
+        'Watch the embedded interview',
+        'https://www.youtube.com/watch?v=dZ-Ip6G4FSI',
+      ),
+    ],
   ),
 ];
