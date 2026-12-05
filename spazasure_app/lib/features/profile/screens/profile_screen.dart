@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/auth/screens/password_screens.dart';
 import 'package:spazasure_app/features/feedback/send_feedback_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:spazasure_app/services/feedback_service.dart';
@@ -524,6 +525,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         tr('shop.alertsSub'),
         const Color(0xFF7E57C2),
         () => Navigator.pushNamed(context, '/notification-settings'),
+      ),
+      _menuTile(
+        Icons.lock_reset_rounded,
+        'Change password',
+        'Choose a new password for signing in',
+        const Color(0xFF26A69A),
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+        ),
       ),
       const LanguagePickerTile(),
     ]).animate().fadeIn(delay: 240.ms).slideY(begin: 0.03, end: 0);

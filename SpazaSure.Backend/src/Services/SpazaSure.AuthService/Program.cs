@@ -101,6 +101,7 @@ builder.Services.AddTransient<ISmsSender>(sp => SmsProviders.SmsPortalConfigured
     ? sp.GetRequiredService<SmsPortalSmsSender>()
     : sp.GetRequiredService<AfricaTalkingSmsSender>());
 builder.Services.AddScoped<PhoneVerificationService>();
+builder.Services.AddScoped<AccountPasswordService>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<ShopAuthService>();
 builder.Services.AddScoped<CustomerAuthService>();

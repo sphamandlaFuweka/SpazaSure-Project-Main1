@@ -8,6 +8,7 @@ import { TierBadge, AlertBanner } from '../../components/ui';
 import PageLoader from '../../components/ui/PageLoader';
 import AddressAutocomplete from '../../components/ui/AddressAutocomplete';
 import BranchesTab from './BranchesTab';
+import ChangePasswordCard from '../../components/account/ChangePasswordCard';
 import {
   profileApi, resolveUploadUrl, businessCheckApi, apiErrorMessage, privacyApi, downloadJson, payoutsApi,
   type IdentityCheck, type DeletionRequest,
@@ -486,6 +487,7 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {activeTab === 'company' && <ChangePasswordCard />}
       {activeTab === 'company' && <PrivacyCard />}
 
       {/* Documents Tab */}

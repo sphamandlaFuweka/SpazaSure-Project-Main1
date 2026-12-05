@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/auth/screens/password_screens.dart';
 import 'package:spazasure_app/features/feedback/send_feedback_screen.dart';
 import 'package:spazasure_app/services/feedback_service.dart';
 import 'package:spazasure_app/core/widgets/privacy_widgets.dart';
@@ -413,6 +414,19 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           subtitle: Text(tr('profile.billingSub')),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.pushNamed(context, '/billing'),
+        ),
+        ListTile(
+          leading: const Icon(
+            Icons.lock_reset_rounded,
+            color: AppColors.primary,
+          ),
+          title: const Text('Change password'),
+          subtitle: const Text('Choose a new password for signing in'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+          ),
         ),
         ListTile(
           leading: const Icon(Icons.history_rounded, color: AppColors.primary),

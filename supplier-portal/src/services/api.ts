@@ -1,4 +1,5 @@
-﻿import axios from 'axios';
+import { useAuthStore } from '../store/authStore';
+import axios from 'axios';
 import toast from 'react-hot-toast';
 import { emptyProductInfo } from '../types';
 import type { Product, ProductFormData, ProductInfo, ProductQrCodeData, Order, OrderStatus, AnalyticsSummary, RevenueDataPoint, TopProduct, SupplierProfile, PaginatedResponse, SubscribeRequest, GroupBuy, GroupBuyFilter, SupplierGroupBuyFilter, NewGroupBuyRequest, DeliveryDispute, SupplierRating, SupplierBranch } from '../types';
@@ -774,8 +775,21 @@ export const businessCheckApi = {
   start: () => api.post('/compliance/identity/supplier/session').then((r) => unwrap<{ url: string | null; status: string }>(r)),
 };
 
+/** The signed-in supplier's or admin's own password. */
+export const accountApi = {
+  /** Other devices are signed out; this one keeps its session (its refresh token is sent along). */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post('/supplier/auth/change-password', {
+      currentPassword,
+      newPassword,
+      refreshToken: useAuthStore.getState().user?.refreshToken,
+    }).then((r) => r.data as { message?: string }),
+};
+
 export const adminTeamApi = {
   me: () => api.get('/admin/me').then((r) => unwrap<AdminProfile>(r)),
+  /** Any admin can change the name on their own account */
+  updateMe: (displayName: string) => api.put('/admin/me', { displayName }).then((r) => r.data as { message?: string }),
   list: () => api.get('/admin/team').then((r) => unwrap<{ members: TeamMember[] }>(r)),
   create: (body: { email: string; displayName: string; title?: string; password?: string; access: StaffAccessInput }) =>
     api.post('/admin/team', body).then((r) => ({ ...unwrap<{ member: TeamMember; temporaryPassword?: string | null }>(r), message: r.data?.message as string | undefined })),

@@ -114,6 +114,54 @@ class AuthService {
     return data['enabled'] as bool;
   }
 
+  /// Changes the signed-in person's password. This phone stays signed in (its refresh token is
+  /// sent along); every other device is signed out.
+  static Future<String> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final session = await getSession();
+    final accountType = session?.role == 'customer' ? 'customer' : 'shop';
+    final res = await ApiService.post('/$accountType/auth/change-password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+      'refreshToken': session?.refreshToken,
+    });
+    return res['message']?.toString() ?? 'Password changed.';
+  }
+
+  /// Forgot password, step 1: a reset code by SMS to the account's number.
+  static Future<String> sendPasswordResetCode({
+    required String phone,
+    required bool customer,
+  }) async {
+    final accountType = customer ? 'customer' : 'shop';
+    final res = await ApiService.post(
+      '/$accountType/auth/password-reset/send-code',
+      {'phone': _formatPhone(phone)},
+      auth: false,
+    );
+    return res['message']?.toString() ??
+        'If an account uses this number, a reset code has been sent.';
+  }
+
+  /// Forgot password, step 2: the code from the SMS and a new password.
+  static Future<String> resetPassword({
+    required String phone,
+    required String code,
+    required String newPassword,
+    required bool customer,
+  }) async {
+    final accountType = customer ? 'customer' : 'shop';
+    final res = await ApiService.post('/$accountType/auth/password-reset', {
+      'phone': _formatPhone(phone),
+      'code': code,
+      'newPassword': newPassword,
+    }, auth: false);
+    return res['message']?.toString() ??
+        'Password reset. Sign in with your new password.';
+  }
+
   static Future<String> sendPhoneVerificationCode({
     required String phone,
     required bool customer,

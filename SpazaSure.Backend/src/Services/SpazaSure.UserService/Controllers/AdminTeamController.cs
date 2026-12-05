@@ -48,7 +48,25 @@ public class AdminMeController(SpazaSureDbContext db) : ControllerBase
             Access = grant.ToAreaMap()
         }));
     }
+
+    /// <summary>
+    /// Any admin can change the name shown on their own account. Their title and access are set
+    /// by the master admin on the Team page; the email stays as it is because it's the sign-in.
+    /// </summary>
+    [HttpPut]
+    public async Task<IActionResult> Update([FromBody] UpdateMyAdminProfileRequest req)
+    {
+        var name = req.DisplayName?.Trim() ?? "";
+        if (name.Length is < 2 or > 120) return BadRequest(ApiResponse.Fail("Enter your name (2 to 120 characters)."));
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == UserId);
+        if (user is null) return NotFound(ApiResponse.Fail("Account not found."));
+        user.DisplayName = name;
+        await db.SaveChangesAsync();
+        return Ok(ApiResponse<object>.Ok(new { displayName = name }, "Your name has been saved."));
+    }
 }
+
+public record UpdateMyAdminProfileRequest(string? DisplayName);
 
 /// <summary>
 /// The master admin registers the people who use the admin console and decides, area by area,

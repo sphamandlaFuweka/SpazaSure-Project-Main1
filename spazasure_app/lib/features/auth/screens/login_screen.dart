@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/auth/screens/password_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -425,11 +426,25 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Forgot password? Contact SpazaSure support.',
-                  style: GoogleFonts.nunito(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ForgotPasswordScreen(
+                          customer: _customerLogin,
+                          phone: _phoneController.text.trim(),
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      'Forgot password?',
+                      style: GoogleFonts.nunito(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(height: _compact ? 14 : 22),

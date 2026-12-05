@@ -25,6 +25,7 @@ const pageTitles: Record<string, string> = {
   team:          'Team & Access',
   deliveries:    'Deliveries',
   'deletion-requests': 'Deletion Requests',
+  account:       'My account',
 };
 
 export default function AdminLayout() {
@@ -84,7 +85,8 @@ export default function AdminLayout() {
 
             <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
               <NotificationBell variant="admin" />
-              <div className="flex items-center gap-2.5 rounded-full bg-white border border-brand-blue-light pl-1 pr-1 sm:pr-4 py-1">
+              <Link to="/admin/account" title="My account: name and password"
+                className="flex items-center gap-2.5 rounded-full bg-white border border-brand-blue-light pl-1 pr-1 sm:pr-4 py-1 hover:border-brand-blue transition-colors">
                 <div className="w-9 h-9 rounded-full bg-brand-blue text-white flex items-center justify-center">
                   <Shield size={16} />
                 </div>
@@ -92,7 +94,7 @@ export default function AdminLayout() {
                   <p className="text-sm font-extrabold text-gray-900 leading-tight truncate">{name}</p>
                   <p className="text-[11px] font-bold text-ink-3 leading-tight truncate">{title}</p>
                 </div>
-              </div>
+              </Link>
             </div>
           </div>
         </header>

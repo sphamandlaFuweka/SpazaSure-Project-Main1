@@ -27,6 +27,7 @@ export const ADMIN_AREAS: { key: AdminArea; label: string; description: string }
 /** Which area guards each admin page (the segment after /admin/). */
 const PAGE_AREAS: Record<string, AdminArea | 'any' | 'master'> = {
   dashboard: 'any',
+  account: 'any',
   notifications: 'any',
   suppliers: 'trust',
   documents: 'trust',
