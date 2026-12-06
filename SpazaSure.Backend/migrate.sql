@@ -2408,4 +2408,31 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261205201732_AddQuietHours', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Every product check (barcode, QR, typed code or packaging photos) and its result, for the
+-- admin scan history and each person's own history
+CREATE TABLE IF NOT EXISTS scan_records (
+    id uuid NOT NULL,
+    user_id uuid,
+    role character varying(30),
+    method character varying(20) NOT NULL,
+    code character varying(200),
+    product_id uuid,
+    product_name character varying(300),
+    source character varying(50),
+    verdict character varying(50),
+    risk_level character varying(20),
+    latitude double precision,
+    longitude double precision,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_scan_records PRIMARY KEY (id),
+    CONSTRAINT fk_scan_records_users_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_scan_records_created_at ON scan_records (created_at);
+CREATE INDEX IF NOT EXISTS ix_scan_records_user_id_created_at ON scan_records (user_id, created_at);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261206183248_AddScanRecords', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

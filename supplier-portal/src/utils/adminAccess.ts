@@ -32,6 +32,7 @@ const PAGE_AREAS: Record<string, AdminArea | 'any' | 'master'> = {
   suppliers: 'trust',
   documents: 'trust',
   reports: 'trust',
+  scans: 'trust',
   'shops-map': 'trust',
   products: 'marketplace',
   orders: 'marketplace',

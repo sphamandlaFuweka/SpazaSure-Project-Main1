@@ -61,6 +61,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
     public DbSet<BillingProfile> BillingProfiles => Set<BillingProfile>();
     public DbSet<SavedCard> SavedCards => Set<SavedCard>();
     public DbSet<CustomerScanEvent> CustomerScanEvents => Set<CustomerScanEvent>();
+    public DbSet<ScanRecord> ScanRecords => Set<ScanRecord>();
     public DbSet<CustomerRewardTransaction> CustomerRewardTransactions => Set<CustomerRewardTransaction>();
     public DbSet<CustomerVoucher> CustomerVouchers => Set<CustomerVoucher>();
     public DbSet<Report> Reports => Set<Report>();
@@ -288,6 +289,21 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
                 .HasFilter("\"payment_provider_subscription_code\" IS NOT NULL");
             e.HasIndex(s => s.PaymentProviderCheckoutReference).IsUnique()
                 .HasFilter("\"payment_provider_checkout_reference\" IS NOT NULL");
+        });
+
+        model.Entity<ScanRecord>(e =>
+        {
+            e.ToTable("scan_records");
+            e.HasIndex(s => s.CreatedAt);
+            e.HasIndex(s => new { s.UserId, s.CreatedAt });
+            e.Property(s => s.Method).HasMaxLength(20);
+            e.Property(s => s.Role).HasMaxLength(30);
+            e.Property(s => s.Code).HasMaxLength(200);
+            e.Property(s => s.ProductName).HasMaxLength(300);
+            e.Property(s => s.Source).HasMaxLength(50);
+            e.Property(s => s.Verdict).HasMaxLength(50);
+            e.Property(s => s.RiskLevel).HasMaxLength(20);
+            e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<CustomerScanEvent>(e =>

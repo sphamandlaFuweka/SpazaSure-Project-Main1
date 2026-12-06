@@ -1,6 +1,6 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, ShieldCheck, Package, ShoppingCart, Bell,
+  LayoutDashboard, ScanLine, Users, ShieldCheck, Package, ShoppingCart, Bell,
   BarChart2, Settings, LogOut, ChevronLeft, ChevronRight, Flag, MapPin, UsersRound, Wallet, Landmark, Banknote, ArrowUpFromLine, ClipboardList,
   KeyRound, UserX, Truck, MessageSquareHeart, ListPlus, MailCheck, MessageSquareText, GraduationCap,
 } from 'lucide-react';
@@ -75,6 +75,7 @@ export default function AdminSidebar({ collapsed, onToggle, mobileOpen, onClose 
       title: 'Support & safety',
       items: [
         { to: '/admin/reports',           icon: Flag,               label: 'Reports', badge: pendingReports || undefined },
+        { to: '/admin/scans',             icon: ScanLine,           label: 'Scans' },
         { to: '/admin/feedback',          icon: MessageSquareHeart, label: 'Tester Feedback' },
         { to: '/admin/deletion-requests', icon: UserX,              label: 'Deletion Requests' },
       ],

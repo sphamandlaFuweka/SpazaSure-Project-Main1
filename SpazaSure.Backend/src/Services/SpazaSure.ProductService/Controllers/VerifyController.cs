@@ -69,6 +69,18 @@ public class VerifyController(
         [FromForm] string? barcode,
         CancellationToken cancellationToken)
     {
+        var result = await AnalyzePackagingCore(photo, photos, ocrText, barcode, cancellationToken);
+        await RecordScanAsync("packaging", barcode, null, null, result);
+        return result;
+    }
+
+    private async Task<IActionResult> AnalyzePackagingCore(
+        IFormFile? photo,
+        List<IFormFile>? photos,
+        string? ocrText,
+        string? barcode,
+        CancellationToken cancellationToken)
+    {
         // New apps send several "photos" of one pack; older ones a single "photo"
         var files = (photos ?? []).Concat(photo is null ? [] : [photo]).Where(f => f.Length > 0).ToList();
         if (files.Count == 0)
@@ -252,6 +264,76 @@ public class VerifyController(
         [FromQuery] double? lat,
         [FromQuery] double? lng,
         [FromQuery] string? pin)
+    {
+        var result = await VerifyCore(code, myAllergies, expiry, batch, packagingText, lat, lng, pin);
+        await RecordScanAsync("code", code, lat, lng, result);
+        return result;
+    }
+
+    /// <summary>
+    /// Keeps the scan and what was found in the scan history. Never stops the answer from
+    /// reaching the person: a failure here is only logged.
+    /// </summary>
+    private async Task RecordScanAsync(string method, string? code, double? lat, double? lng, IActionResult result)
+    {
+        try
+        {
+            if (result is not OkObjectResult { Value: { } value }) return;
+            var json = JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (!json.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object) return;
+
+            static string? Text(JsonElement e, string name) =>
+                e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+                    ? v.GetString() : null;
+
+            var source = Text(data, "source");
+            string? name = Text(data, "name");
+            Guid? productId = Guid.TryParse(Text(data, "productId"), out var pid) ? pid : null;
+            if (method == "packaging")
+            {
+                var analysis = data.TryGetProperty("analysis", out var a) ? a : default;
+                name = string.Join(' ', new[] { Text(analysis, "brand"), Text(analysis, "productName") }
+                    .Where(t => !string.IsNullOrWhiteSpace(t)));
+                if (data.TryGetProperty("registryProduct", out var reg) && Guid.TryParse(Text(reg, "productId"), out var rid))
+                    productId = rid;
+                code = Text(data, "barcode") ?? code;
+            }
+            var valid = SpazaSure.Shared.Helpers.AddressValidation.ValidateCoordinates(lat, lng) is null;
+            db.ScanRecords.Add(new ScanRecord
+            {
+                UserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null,
+                Role = Cut(User.FindFirstValue(ClaimTypes.Role), 30),
+                Method = method,
+                Code = Cut(code, 200),
+                ProductId = productId,
+                ProductName = Cut(string.IsNullOrWhiteSpace(name) ? null : name, 300),
+                Source = Cut(source, 50),
+                Verdict = Cut(Text(data, "verdict") ?? (source == "unavailable" ? "check_unavailable" : null), 50),
+                RiskLevel = Cut(Text(data, "riskLevel"), 20),
+                Latitude = valid ? lat : null,
+                Longitude = valid ? lng : null,
+            });
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            HttpContext.RequestServices.GetService<ILogger<VerifyController>>()?
+                .LogWarning(ex, "Could not keep the scan in the history");
+        }
+    }
+
+    private static string? Cut(string? value, int max) =>
+        value is null ? null : value.Length <= max ? value : value[..max];
+
+    private async Task<IActionResult> VerifyCore(
+        string code,
+        string[]? myAllergies,
+        DateOnly? expiry,
+        string? batch,
+        string? packagingText,
+        double? lat,
+        double? lng,
+        string? pin)
     {
         code = code.Trim();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

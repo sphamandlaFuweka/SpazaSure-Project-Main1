@@ -18,6 +18,7 @@ const pageTitles: Record<string, string> = {
   products:      'Products',
   orders:        'Orders',
   reports:       'Reports',
+  scans:         'Scans',
   analytics:     'Analytics',
   notifications: 'Notifications',
   payouts:       'Supplier Payouts',

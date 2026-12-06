@@ -786,6 +786,37 @@ export const accountApi = {
     }).then((r) => r.data as { message?: string }),
 };
 
+export interface ScanRecordRow {
+  id: string;
+  createdAt: string;
+  method: 'code' | 'packaging' | string;
+  code: string | null;
+  productId: string | null;
+  productName: string | null;
+  source: string | null;
+  verdict: string | null;
+  riskLevel: string | null;
+  role: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  userId: string | null;
+  person: string | null;
+}
+
+export interface ScanSummary {
+  scans: number;
+  people: number;
+  byRisk: { risk: string; count: number }[];
+  byMethod: { method: string; count: number }[];
+  topProducts: { name: string; count: number; highRisk: number }[];
+}
+
+/** Every product check made in the app, for the admin Scans page */
+export const adminScansApi = {
+  list: (params: { from?: string; to?: string; method?: string; risk?: string; role?: string; search?: string; page?: number; pageSize?: number }) =>
+    api.get('/admin/scans', { params }).then((r) => unwrap<{ total: number; page: number; pageSize: number; items: ScanRecordRow[]; summary: ScanSummary }>(r)),
+};
+
 export const adminTeamApi = {
   me: () => api.get('/admin/me').then((r) => unwrap<AdminProfile>(r)),
   /** Any admin can change the name on their own account */

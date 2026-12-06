@@ -48,6 +48,7 @@ public static class AdminAccess
         ("/api/admin/spaza-owners", Trust),
         ("/api/admin/customers", Trust),
         ("/api/admin/reports", Trust),
+        ("/api/admin/scans", Trust),
         ("/api/compliance/documents", Trust),
         ("/api/compliance/identity/admin", Trust),
         ("/api/admin/products", Marketplace),
