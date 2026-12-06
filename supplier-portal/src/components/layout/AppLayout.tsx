@@ -8,6 +8,7 @@ import { resolveUploadUrl } from '../../services/api';
 import PageTransition from '../ui/PageTransition';
 import GlobalSearch from '../ui/GlobalSearch';
 import NotificationBell from '../ui/NotificationBell';
+import ThemeToggle from '../ui/ThemeToggle';
 import PrivacyConsentGate from '../ui/PrivacyConsentGate';
 
 const pageTitles: Record<string, string> = {
@@ -33,7 +34,7 @@ export default function AppLayout() {
   const tierLabel = user?.tier ? `${user.tier.charAt(0).toUpperCase()}${user.tier.slice(1)} supplier` : 'Supplier';
 
   return (
-    <div className="flex min-h-[100dvh] bg-surface">
+    <div className="portal-shell flex min-h-[100dvh] bg-surface">
       <PrivacyConsentGate />
       {mobileMenuOpen && (
         <button
@@ -69,6 +70,7 @@ export default function AppLayout() {
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
+              <ThemeToggle />
               <NotificationBell variant="supplier" />
               <button
                 type="button"

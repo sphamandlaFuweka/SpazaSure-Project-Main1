@@ -5,6 +5,7 @@ import AdminSidebar from './AdminSidebar';
 import PageTransition from '../ui/PageTransition';
 import GlobalSearch from '../ui/GlobalSearch';
 import NotificationBell from '../ui/NotificationBell';
+import ThemeToggle from '../ui/ThemeToggle';
 import { useAuthStore } from '../../store/authStore';
 import { adminTeamApi } from '../../services/api';
 import { areaForAdminPath, areaLabel, canOpenAdminPath, levelFor } from '../../utils/adminAccess';
@@ -53,7 +54,7 @@ export default function AdminLayout() {
   const title = adminProfile?.title || (adminProfile?.isMaster ? 'Master admin' : 'Platform Admin');
 
   return (
-    <div className="flex min-h-[100dvh] bg-surface">
+    <div className="portal-shell flex min-h-[100dvh] bg-surface">
       {mobileMenuOpen && (
         <button
           type="button"
@@ -86,6 +87,7 @@ export default function AdminLayout() {
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
+              <ThemeToggle />
               <NotificationBell variant="admin" />
               <Link to="/admin/account" title="My account: name and password"
                 className="flex items-center gap-2.5 rounded-full bg-white border border-brand-blue-light pl-1 pr-1 sm:pr-4 py-1 hover:border-brand-blue transition-colors">

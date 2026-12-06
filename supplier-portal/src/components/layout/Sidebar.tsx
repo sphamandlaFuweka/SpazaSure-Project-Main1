@@ -62,7 +62,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
   return (
     <aside
       className={clsx(
-        'fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[264px] flex-col flex-shrink-0 bg-white border-r border-brand-blue-light',
+        'fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[264px] flex-col flex-shrink-0 bg-[#0E1B42] border-r border-white/5 text-white',
         'transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 lg:transition-[width] lg:duration-300',
         mobileOpen ? 'translate-x-0 shadow-card-xl' : '-translate-x-full',
         collapsed ? 'lg:w-[84px]' : 'lg:w-[264px]'
@@ -72,30 +72,32 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
       <button
         onClick={onToggle}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        className="absolute -right-3 top-8 z-10 hidden w-6 h-6 bg-white border border-brand-blue-light rounded-full lg:flex items-center justify-center shadow-card text-ink-3 hover:text-brand-blue transition-colors"
+        className="absolute -right-3 top-8 z-10 hidden w-6 h-6 bg-[#1A2B63] border border-white/15 rounded-full lg:flex items-center justify-center shadow-card text-white/70 hover:text-white hover:bg-brand-blue transition-colors"
       >
         {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
       </button>
 
       {/* Logo */}
-      <div className={clsx('flex items-center gap-3 h-[76px] flex-shrink-0', collapsed ? 'justify-center px-3' : 'px-6')}>
-        <img src="/spazasure_logo.png" alt="SpazaSure" className="w-10 h-10 object-contain flex-shrink-0" />
+      <div className={clsx('flex items-center gap-3 h-[72px] flex-shrink-0 border-b border-white/[0.06]', collapsed ? 'justify-center px-3' : 'px-5')}>
+        <span className="w-10 h-10 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-sm">
+          <img src="/spazasure_logo.png" alt="SpazaSure" className="w-8 h-8 object-contain" />
+        </span>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="text-lg font-black text-brand-blue tracking-tight leading-none">SPAZASURE</p>
-            <p className="text-[11px] font-bold text-ink-3 mt-1">Supplier Portal</p>
+            <p className="text-[17px] font-black text-white tracking-tight leading-none">SPAZASURE</p>
+            <p className="mt-1 inline-flex text-[10px] font-extrabold uppercase tracking-wider text-brand-blue bg-brand-yellow px-2 py-0.5 rounded-full">Supplier Portal</p>
           </div>
         )}
       </div>
 
       {/* Nav */}
-      <nav className={clsx('flex-1 overflow-y-auto pb-4', collapsed ? 'px-3' : 'px-4')} aria-label="Main navigation">
+      <nav className={clsx('sidebar-scroll flex-1 overflow-y-auto pt-2 pb-4', collapsed ? 'px-3' : 'px-3')} aria-label="Main navigation">
         {navSections.map((section) => (
-          <div key={section.title} className="mt-4 first:mt-1">
+          <div key={section.title} className="mt-5 first:mt-2">
             {!collapsed && (
-              <p className="px-3 mb-2 text-[11px] font-extrabold uppercase tracking-wider text-ink-3">{section.title}</p>
+              <p className="px-3 mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/35">{section.title}</p>
             )}
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {section.items.map(({ to, icon: Icon, label }) => {
                 const isActive = location.pathname.startsWith(to);
                 const badge = to === '/orders' && pendingCount > 0 ? pendingCount : undefined;
@@ -107,25 +109,26 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
                     title={collapsed ? label : undefined}
                     aria-current={isActive ? 'page' : undefined}
                     className={clsx(
-                      'relative flex items-center rounded-2xl text-sm font-bold transition-colors duration-150',
-                      collapsed ? 'justify-center h-11' : 'gap-3 px-3 h-11',
+                      'group relative flex items-center rounded-xl text-[13.5px] font-semibold transition-colors duration-150',
+                      collapsed ? 'justify-center h-10' : 'gap-3 px-3 h-10',
                       isActive
-                        ? 'bg-brand-blue text-white shadow-glow'
-                        : 'text-ink-2 hover:bg-brand-blue-light/60 hover:text-brand-blue'
+                        ? 'bg-white/[0.09] text-white'
+                        : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
                     )}
                   >
-                    <Icon size={18} className="flex-shrink-0" />
+                    {isActive && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brand-yellow" aria-hidden="true" />}
+                    <Icon size={17} className={clsx('flex-shrink-0', isActive ? 'text-brand-yellow' : 'text-white/55 group-hover:text-white')} />
                     {!collapsed && <span className="flex-1 truncate">{label}</span>}
                     {!collapsed && badge && (
                       <span className={clsx(
                         'text-[11px] font-black px-2 py-0.5 rounded-full min-w-[22px] text-center',
-                        isActive ? 'bg-white text-brand-blue' : 'bg-brand-yellow text-brand-blue'
+                        'bg-brand-yellow text-brand-blue'
                       )}>
                         {badge}
                       </span>
                     )}
                     {collapsed && badge && (
-                      <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-brand-yellow rounded-full ring-2 ring-white" />
+                      <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-brand-yellow rounded-full ring-2 ring-[#0E1B42]" />
                     )}
                   </NavLink>
                 );
@@ -137,7 +140,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
 
       {/* Upgrade card (reference: "Upgrade to Pro") */}
       {!collapsed && !onTopTier && (
-        <div className="mx-4 mb-3 rounded-3xl bg-gradient-hero p-4 text-white relative overflow-hidden">
+        <div className="mx-3 mb-3 rounded-2xl bg-gradient-to-br from-brand-blue to-[#1A3278] ring-1 ring-white/10 p-4 text-white relative overflow-hidden">
           <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10" aria-hidden="true" />
           <Sparkles size={18} className="text-brand-yellow" />
           <p className="mt-2 text-sm font-black leading-snug">Pay less commission</p>
@@ -152,18 +155,18 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
       )}
 
       {/* Account */}
-      <div className={clsx('border-t border-brand-blue-light py-3', collapsed ? 'px-3' : 'px-4')}>
+      <div className={clsx('border-t border-white/[0.06] py-3', collapsed ? 'px-3' : 'px-3')}>
         {user && !collapsed && (
-          <div className="flex items-center gap-3 px-2 mb-2">
-            <div className="w-10 h-10 rounded-full overflow-hidden bg-brand-blue-light flex items-center justify-center font-black text-brand-blue flex-shrink-0">
+          <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5 mb-2">
+            <div className="w-9 h-9 rounded-full overflow-hidden bg-brand-yellow flex items-center justify-center font-black text-brand-blue flex-shrink-0">
               {user.logoUrl
                 ? <img src={resolveUploadUrl(user.logoUrl)} alt="" className="w-full h-full object-cover" />
                 : user.companyName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold text-gray-900 truncate flex items-center gap-1">
+              <p className="text-sm font-bold text-white truncate flex items-center gap-1">
                 {user.companyName}
-                {user.isVerified && <BadgeCheck size={14} className="text-brand-green flex-shrink-0" aria-label="Verified" />}
+                {user.isVerified && <BadgeCheck size={14} className="text-emerald-400 flex-shrink-0" aria-label="Verified" />}
               </p>
               <div className="mt-0.5"><TierBadge tier={user.tier} /></div>
             </div>
@@ -173,22 +176,22 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Si
           onClick={() => setFeedbackOpen(true)}
           title={collapsed ? 'Send feedback' : undefined}
           className={clsx(
-            'flex items-center rounded-2xl text-sm font-bold text-ink-2 hover:bg-brand-blue-light hover:text-brand-blue transition-colors w-full h-10',
+            'flex items-center rounded-xl text-[13.5px] font-semibold text-white/65 hover:bg-white/[0.05] hover:text-white transition-colors w-full h-10',
             collapsed ? 'justify-center' : 'gap-3 px-3'
           )}
         >
-          <MessageSquareHeart size={17} className="flex-shrink-0" />
+          <MessageSquareHeart size={16} className="flex-shrink-0" />
           {!collapsed && <span>Send feedback</span>}
         </button>
         <button
           onClick={handleLogout}
           title={collapsed ? 'Sign out' : undefined}
           className={clsx(
-            'flex items-center rounded-2xl text-sm font-bold text-ink-2 hover:bg-brand-red-light hover:text-brand-red transition-colors w-full h-10',
+            'flex items-center rounded-xl text-[13.5px] font-semibold text-white/65 hover:bg-brand-red/15 hover:text-red-300 transition-colors w-full h-10',
             collapsed ? 'justify-center' : 'gap-3 px-3'
           )}
         >
-          <LogOut size={17} className="flex-shrink-0" />
+          <LogOut size={16} className="flex-shrink-0" />
           {!collapsed && <span>Sign out</span>}
         </button>
       </div>

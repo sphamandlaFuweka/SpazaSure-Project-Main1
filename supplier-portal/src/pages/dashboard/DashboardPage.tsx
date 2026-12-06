@@ -268,7 +268,7 @@ export default function DashboardPage() {
                 <Icon size={18} />
               </div>
               <div className="min-w-0">
-                <p className="text-2xl font-black leading-none tabular-nums">{value}</p>
+                <p className="text-xl sm:text-3xl font-black leading-none tabular-nums">{value}</p>
                 <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-white/55 flex items-center gap-1.5">
                   {label}
                   {change !== undefined ? (
@@ -397,7 +397,7 @@ export default function DashboardPage() {
                   <div className={`w-3 h-3 rounded-full flex-shrink-0 ${color} shadow-sm`} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-2">
-                      <p className="text-xs font-bold text-gray-700">{label}</p>
+                      <p className="text-sm font-medium text-gray-700">{label}</p>
                       <span className="text-sm font-black text-gray-900 tabular-nums">{count}</span>
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -431,7 +431,7 @@ export default function DashboardPage() {
         {/* Top Products */}
         <div className="card p-5 compact:p-4">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-gray-900">Top Products</h3>
+            <h3 className="section-title">Top Products</h3>
             <button onClick={() => navigate('/products')} className="text-xs text-primary font-semibold hover:underline">View all</button>
           </div>
           {topProducts.length === 0 ? (
@@ -444,9 +444,9 @@ export default function DashboardPage() {
                 return (
                   <li key={`${p.productName}-${i}`} title={`${p.productName}: ${p.totalSold} sold`}>
                     <div className="flex items-baseline gap-2 text-sm">
-                      <span className="w-4 flex-shrink-0 text-xs font-bold text-gray-400 tabular-nums">{i + 1}</span>
+                      <span className="w-4 flex-shrink-0 text-sm font-bold text-gray-400 tabular-nums">{i + 1}</span>
                       <span className="flex-1 min-w-0 truncate font-semibold text-gray-800">{p.productName}</span>
-                      <span className="flex-shrink-0 text-xs font-bold text-gray-900 tabular-nums">{p.totalSold} sold</span>
+                      <span className="flex-shrink-0 text-sm font-bold text-gray-900 tabular-nums">{p.totalSold} sold</span>
                     </div>
                     <div className="ml-6 mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                       <div className="h-full rounded-full bg-brand-green" style={{ width: `${Math.max(4, (p.totalSold / best) * 100)}%` }} />
@@ -486,7 +486,7 @@ export default function DashboardPage() {
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-primary truncate" title={order.orderNumber}>{shortOrderNumber(order.orderNumber)}</p>
-                    <p className="text-xs text-gray-500 truncate" title={`${order.shopName} · ${order.shopAddress}`}>
+                    <p className="text-[11px] text-gray-500 truncate" title={`${order.shopName} · ${order.shopAddress}`}>
                       <span className="font-semibold text-gray-700">{order.shopName}</span>
                       {order.shopAddress ? ` · ${order.shopAddress}` : ''}
                     </p>

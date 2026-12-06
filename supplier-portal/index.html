@@ -10,6 +10,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <meta name="theme-color" content="#25449A" />
+    <!-- Apply the saved light/dark choice before the page paints, so it doesn't flash -->
+    <script>
+      try {
+        var t = localStorage.getItem('spazasure-theme');
+        if (t === 'dark')
+          document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

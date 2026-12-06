@@ -968,3 +968,323 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
   .connectivity-map .map-arc-pulse { animation: none; stroke-dasharray: none; stroke-opacity: 0.35; }
   .connectivity-map .map-node-ring { animation: none; opacity: 0; }
 }
+
+
+/* ── Dark mode (signed-in portal only; toggled from the header) ─────────────
+   Generated overrides that remap the light palette used across the pages. */
+.dark .portal-shell {
+  background-color: #0B1220;
+  color: #BAC4DA;
+  color-scheme: dark;
+}
+
+.dark .portal-shell .bg-surface,
+.dark .portal-shell .bg-surface\/85,
+.dark .portal-shell .bg-surface\/70,
+.dark .portal-shell .bg-surface\/50 {
+  background-color: #0B1220 !important;
+}
+
+.dark .portal-shell .card,
+.dark .portal-shell .card-hover,
+.dark .portal-shell .bg-white,
+.dark .portal-shell .bg-white\/40,
+.dark .portal-shell .bg-white\/50,
+.dark .portal-shell .bg-white\/60,
+.dark .portal-shell .bg-white\/70,
+.dark .portal-shell .bg-white\/80,
+.dark .portal-shell .bg-white\/85,
+.dark .portal-shell .bg-white\/90,
+.dark .portal-shell .bg-card {
+  background-color: #111A2E !important;
+}
+
+.dark .portal-shell .card-glass {
+  background-color: rgba(17, 26, 46, 0.75) !important; border-color: rgba(255,255,255,0.06) !important;
+}
+
+.dark .portal-shell .bg-gray-50,
+.dark .portal-shell .bg-gray-50\/40,
+.dark .portal-shell .bg-gray-50\/50,
+.dark .portal-shell .bg-gray-50\/60,
+.dark .portal-shell .bg-gray-50\/70,
+.dark .portal-shell .bg-gray-50\/80,
+.dark .portal-shell .bg-gray-50\/85,
+.dark .portal-shell .bg-gray-50\/90,
+.dark .portal-shell .bg-slate-50,
+.dark .portal-shell .bg-gray-100,
+.dark .portal-shell .bg-gray-100\/40,
+.dark .portal-shell .bg-gray-100\/50,
+.dark .portal-shell .bg-gray-100\/60,
+.dark .portal-shell .bg-gray-100\/70,
+.dark .portal-shell .bg-gray-100\/80,
+.dark .portal-shell .bg-gray-100\/85,
+.dark .portal-shell .bg-gray-100\/90,
+.dark .portal-shell .bg-slate-100,
+.dark .portal-shell .bg-gray-200 {
+  background-color: #16213A !important;
+}
+
+.dark .portal-shell .hover\:bg-gray-50:hover,
+.dark .portal-shell .hover\:bg-gray-50\/60:hover,
+.dark .portal-shell .hover\:bg-gray-50\/70:hover,
+.dark .portal-shell .hover\:bg-gray-50\/80:hover,
+.dark .portal-shell .hover\:bg-gray-100:hover,
+.dark .portal-shell .hover\:bg-gray-200:hover,
+.dark .portal-shell .hover\:bg-slate-50:hover,
+.dark .portal-shell .hover\:bg-white:hover {
+  background-color: #1C2844 !important;
+}
+
+.dark .portal-shell .from-slate-50,
+.dark .portal-shell .from-slate-100,
+.dark .portal-shell .from-gray-50,
+.dark .portal-shell .from-blue-50,
+.dark .portal-shell .from-emerald-50,
+.dark .portal-shell .from-amber-50,
+.dark .portal-shell .from-brand-yellow-light {
+  --tw-gradient-from: #16213A var(--tw-gradient-from-position) !important; --tw-gradient-to: rgba(22,33,58,0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+.dark .portal-shell .to-white,
+.dark .portal-shell .to-slate-50,
+.dark .portal-shell .to-gray-50 {
+  --tw-gradient-to: #111A2E var(--tw-gradient-to-position) !important;
+}
+
+.dark .portal-shell .bg-brand-blue-light,
+.dark .portal-shell .bg-brand-blue-light\/60,
+.dark .portal-shell .bg-brand-blue-light\/50,
+.dark .portal-shell .bg-brand-blue-light\/30,
+.dark .portal-shell .bg-primary-50,
+.dark .portal-shell .bg-primary-100,
+.dark .portal-shell .bg-blue-50,
+.dark .portal-shell .bg-blue-100,
+.dark .portal-shell .bg-indigo-50,
+.dark .portal-shell .bg-sky-50,
+.dark .portal-shell .bg-violet-50 {
+  background-color: rgba(37, 68, 154, 0.28) !important;
+}
+
+.dark .portal-shell .bg-brand-green-light,
+.dark .portal-shell .bg-emerald-50,
+.dark .portal-shell .bg-emerald-100,
+.dark .portal-shell .bg-green-50 {
+  background-color: rgba(7, 140, 80, 0.16) !important;
+}
+
+.dark .portal-shell .bg-brand-yellow-light,
+.dark .portal-shell .bg-amber-50,
+.dark .portal-shell .bg-amber-100 {
+  background-color: rgba(248, 178, 23, 0.14) !important;
+}
+
+.dark .portal-shell .bg-brand-red-light,
+.dark .portal-shell .bg-red-50,
+.dark .portal-shell .bg-red-100 {
+  background-color: rgba(224, 37, 38, 0.15) !important;
+}
+
+.dark .portal-shell .hover\:bg-brand-blue-light:hover,
+.dark .portal-shell .hover\:bg-brand-blue-light\/60:hover,
+.dark .portal-shell .hover\:bg-brand-blue-light\/50:hover,
+.dark .portal-shell .hover\:bg-primary-50:hover,
+.dark .portal-shell .hover\:bg-primary-100:hover,
+.dark .portal-shell .hover\:bg-blue-50:hover {
+  background-color: rgba(37, 68, 154, 0.38) !important;
+}
+
+.dark .portal-shell .hover\:bg-red-50:hover,
+.dark .portal-shell .hover\:bg-brand-red-light:hover {
+  background-color: rgba(224, 37, 38, 0.2) !important;
+}
+
+.dark .portal-shell .hover\:bg-emerald-50:hover {
+  background-color: rgba(7, 140, 80, 0.2) !important;
+}
+
+.dark .portal-shell .hover\:bg-amber-50:hover,
+.dark .portal-shell .hover\:bg-amber-100:hover {
+  background-color: rgba(248, 178, 23, 0.2) !important;
+}
+
+.dark .portal-shell .text-gray-900,
+.dark .portal-shell .text-gray-800,
+.dark .portal-shell .text-ink,
+.dark .portal-shell .text-slate-900,
+.dark .portal-shell .text-slate-800,
+.dark .portal-shell .page-title,
+.dark .portal-shell .section-title,
+.dark .portal-shell .kpi-value {
+  color: #E7ECF7 !important;
+}
+
+.dark .portal-shell .text-gray-700,
+.dark .portal-shell .text-gray-600,
+.dark .portal-shell .text-ink-2,
+.dark .portal-shell .text-slate-700,
+.dark .portal-shell .text-slate-600,
+.dark .portal-shell .hover\:text-gray-700:hover,
+.dark .portal-shell .hover\:text-gray-600:hover,
+.dark .portal-shell .hover\:text-gray-900:hover,
+.dark .portal-shell .label,
+.dark .portal-shell .table-cell {
+  color: #BAC4DA !important;
+}
+
+.dark .portal-shell .text-gray-500,
+.dark .portal-shell .text-gray-400,
+.dark .portal-shell .text-ink-3,
+.dark .portal-shell .text-slate-500,
+.dark .portal-shell .text-slate-400,
+.dark .portal-shell .page-subtitle,
+.dark .portal-shell .hover\:text-gray-500:hover {
+  color: #8692AF !important;
+}
+
+.dark .portal-shell .text-gray-300,
+.dark .portal-shell .text-gray-200 {
+  color: #5D6987 !important;
+}
+
+.dark .portal-shell h1, .dark .portal-shell h2, .dark .portal-shell h3, .dark .portal-shell h4 {
+  color: #E7ECF7;
+}
+
+.dark .portal-shell .text-brand-blue:not(.bg-brand-yellow):not(.btn-accent):not(.bg-white),
+.dark .portal-shell .text-primary:not(.bg-brand-yellow),
+.dark .portal-shell .text-blue-600,
+.dark .portal-shell .text-blue-700,
+.dark .portal-shell .text-indigo-700,
+.dark .portal-shell .hover\:text-brand-blue:hover,
+.dark .portal-shell .btn-ghost:hover,
+.dark .portal-shell .btn-icon:hover {
+  color: #9DB2F2 !important;
+}
+
+.dark .portal-shell .bg-brand-yellow .text-brand-blue,
+.dark .portal-shell .btn-accent {
+  color: #25449A !important;
+}
+
+.dark .portal-shell .text-red-600,
+.dark .portal-shell .text-red-700,
+.dark .portal-shell .text-red-800,
+.dark .portal-shell .text-red-900,
+.dark .portal-shell .text-brand-red {
+  color: #F59A9A !important;
+}
+
+.dark .portal-shell .text-amber-600,
+.dark .portal-shell .text-amber-700,
+.dark .portal-shell .text-amber-800,
+.dark .portal-shell .text-amber-900,
+.dark .portal-shell .text-accent-700 {
+  color: #F9C94E !important;
+}
+
+.dark .portal-shell .text-emerald-600,
+.dark .portal-shell .text-emerald-700,
+.dark .portal-shell .text-emerald-800,
+.dark .portal-shell .text-green-700,
+.dark .portal-shell .text-brand-green {
+  color: #5FD1A0 !important;
+}
+
+.dark .portal-shell .text-violet-700,
+.dark .portal-shell .text-sky-700 {
+  color: #B7C4F5 !important;
+}
+
+.dark .portal-shell .border-gray-50,
+.dark .portal-shell .border-gray-100,
+.dark .portal-shell .border-gray-200,
+.dark .portal-shell .border-gray-300,
+.dark .portal-shell .border-slate-200,
+.dark .portal-shell .border-brand-blue-light,
+.dark .portal-shell .border-brand-blue-light\/70,
+.dark .portal-shell .border-brand-blue-light\/60,
+.dark .portal-shell .border-primary-100,
+.dark .portal-shell .table-row {
+  border-color: #24324F !important;
+}
+
+.dark .portal-shell .border-red-100,
+.dark .portal-shell .border-red-200 {
+  border-color: rgba(224, 37, 38, 0.35) !important;
+}
+
+.dark .portal-shell .border-amber-100,
+.dark .portal-shell .border-amber-200 {
+  border-color: rgba(248, 178, 23, 0.32) !important;
+}
+
+.dark .portal-shell .border-emerald-100,
+.dark .portal-shell .border-emerald-200 {
+  border-color: rgba(7, 140, 80, 0.4) !important;
+}
+
+.dark .portal-shell .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+.dark .portal-shell .divide-gray-50 > :not([hidden]) ~ :not([hidden]),
+.dark .portal-shell .divide-brand-blue-light > :not([hidden]) ~ :not([hidden]) {
+  border-color: #24324F !important;
+}
+
+.dark .portal-shell .ring-gray-200\/50,
+.dark .portal-shell .ring-slate-200\/50,
+.dark .portal-shell .ring-white {
+  --tw-ring-color: #24324F !important;
+}
+
+.dark .portal-shell .input,
+.dark .portal-shell .select,
+.dark .portal-shell input:not([type=checkbox]):not([type=radio]):not([type=range]),
+.dark .portal-shell select,
+.dark .portal-shell textarea {
+  background-color: #0F1829 !important;
+  border-color: #2A3858 !important;
+  color: #E7ECF7 !important;
+}
+.dark .portal-shell .input::placeholder,
+.dark .portal-shell input::placeholder,
+.dark .portal-shell textarea::placeholder {
+  color: #5D6987 !important;
+}
+.dark .portal-shell .table-header {
+  background-color: #16213A !important;
+  color: #8692AF !important;
+}
+.dark .portal-shell .btn-secondary {
+  background-color: #16213A !important;
+  border-color: #24324F !important;
+  color: #E7ECF7 !important;
+}
+.dark .portal-shell .shadow-card,
+.dark .portal-shell .shadow-sm,
+.dark .portal-shell .card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Charts */
+.dark .portal-shell .recharts-cartesian-axis-tick-value,
+.dark .portal-shell .recharts-legend-item-text {
+  fill: #8692AF !important;
+  color: #8692AF !important;
+}
+.dark .portal-shell .recharts-cartesian-grid line {
+  stroke: #24324F !important;
+}
+.dark .portal-shell .recharts-default-tooltip {
+  background-color: #111A2E !important;
+  border-color: #24324F !important;
+}
+
+/* Scrollbars */
+.dark .portal-shell ::-webkit-scrollbar-thumb {
+  background-color: #2A3858;
+}
+
+/* Sidebar (navy in both themes): a quiet scrollbar */
+.sidebar-scroll::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.12); }
+.sidebar-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.22); }
+.sidebar-scroll { scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
