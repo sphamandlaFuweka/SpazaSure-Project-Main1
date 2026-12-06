@@ -9,6 +9,9 @@ import 'package:spazasure_app/features/profile/screens/onboarding_fee_checkout_s
 import 'package:spazasure_app/services/api_service.dart';
 import 'package:spazasure_app/services/billing_service.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
+import 'package:spazasure_app/features/wallet/widgets/statement_sheet.dart';
+import 'package:spazasure_app/features/wallet/widgets/wallet_settings_sheet.dart';
+import 'package:spazasure_app/services/wallet_settings_service.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -1341,6 +1344,7 @@ class _WalletScreenState extends State<WalletScreen> {
     TextInputType? keyboardType,
     String? prefixText,
     int? maxLength,
+    bool obscure = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1358,6 +1362,7 @@ class _WalletScreenState extends State<WalletScreen> {
             controller: ctrl,
             keyboardType: keyboardType,
             maxLength: maxLength,
+            obscureText: obscure,
             decoration: InputDecoration(
               prefixText: prefixText,
               hintText: hint,
@@ -1381,7 +1386,18 @@ class _WalletScreenState extends State<WalletScreen> {
     final holderCtrl = TextEditingController();
     final accountCtrl = TextEditingController();
     final branchCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
+    final passwordCtrl = TextEditingController();
     bool submitting = false;
+    // The shop's wallet settings decide whether a PIN or password is asked for
+    WalletSettings? guard;
+    void Function(void Function())? refreshSheet;
+    WalletSettingsService.load()
+        .then((s) {
+          guard = s;
+          refreshSheet?.call(() {});
+        })
+        .catchError((_) {});
     // Fill in the payout account saved under Billing, unless they've started typing
     BillingService.load()
         .then((billing) {
@@ -1402,474 +1418,224 @@ class _WalletScreenState extends State<WalletScreen> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.divider,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.info.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.north_east_rounded,
-                        color: AppColors.info,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text('Withdraw to Bank', style: AppTextStyles.h3),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Available: R ${_balance.toStringAsFixed(2)}. The amount is taken from your wallet now '
-                  'and paid into your bank account by SpazaSure. You can cancel until it is paid.',
-                  style: AppTextStyles.caption,
-                ),
-                const SizedBox(height: 16),
-                _withdrawField(
-                  'Amount (ZAR)',
-                  amountCtrl,
-                  hint: 'Minimum R ${_minimumWithdrawal.toStringAsFixed(0)}',
-                  prefixText: 'R ',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                ),
-                _withdrawField('Bank name', bankCtrl, hint: 'e.g. FNB'),
-                _withdrawField(
-                  'Account holder',
-                  holderCtrl,
-                  hint: 'Name on the account',
-                ),
-                _withdrawField(
-                  'Account number',
-                  accountCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 20,
-                ),
-                _withdrawField(
-                  'Branch code',
-                  branchCtrl,
-                  hint: 'e.g. 250655',
-                  keyboardType: TextInputType.number,
-                  maxLength: 10,
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            final amount = double.tryParse(
-                              amountCtrl.text.trim().replaceAll(',', '.'),
-                            );
-                            final messenger = ScaffoldMessenger.of(ctx);
-                            String? problem;
-                            if (amount == null || amount < _minimumWithdrawal) {
-                              problem =
-                                  'The minimum withdrawal is R ${_minimumWithdrawal.toStringAsFixed(0)}.';
-                            } else if (amount > _balance) {
-                              problem =
-                                  'You only have R ${_balance.toStringAsFixed(2)} available.';
-                            } else if (bankCtrl.text.trim().isEmpty ||
-                                holderCtrl.text.trim().isEmpty ||
-                                accountCtrl.text.trim().length < 5 ||
-                                branchCtrl.text.trim().isEmpty) {
-                              problem = 'Please fill in all your bank details.';
-                            }
-                            if (problem != null) {
-                              messenger.showSnackBar(
-                                SnackBar(content: Text(problem)),
-                              );
-                              return;
-                            }
-                            setSheetState(() => submitting = true);
-                            final navigator = Navigator.of(ctx);
-                            try {
-                              await ApiService.post(
-                                '/shop/wallet/withdrawals',
-                                {
-                                  'amount': amount,
-                                  'bankName': bankCtrl.text.trim(),
-                                  'accountHolder': holderCtrl.text.trim(),
-                                  'accountNumber': accountCtrl.text.trim(),
-                                  'branchCode': branchCtrl.text.trim(),
-                                },
-                              );
-                              navigator.pop();
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Withdrawal requested. We will pay it into your bank account.',
-                                  ),
-                                  backgroundColor: AppColors.success,
-                                ),
-                              );
-                              _loadWallet();
-                            } catch (error) {
-                              if (ctx.mounted) {
-                                messenger.showSnackBar(
-                                  SnackBar(content: Text(error.toString())),
-                                );
-                              }
-                            } finally {
-                              if (ctx.mounted) {
-                                setSheetState(() => submitting = false);
-                              }
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.info,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      submitting ? 'Submitting...' : 'Request Withdrawal',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
+        builder: (ctx, setSheetState) {
+          refreshSheet = setSheetState;
+          return Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
-          ),
-        ),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.divider,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.info.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.north_east_rounded,
+                          color: AppColors.info,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('Withdraw to Bank', style: AppTextStyles.h3),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Available: R ${_balance.toStringAsFixed(2)}. The amount is taken from your wallet now '
+                    'and paid into your bank account by SpazaSure. You can cancel until it is paid.',
+                    style: AppTextStyles.caption,
+                  ),
+                  const SizedBox(height: 16),
+                  _withdrawField(
+                    'Amount (ZAR)',
+                    amountCtrl,
+                    hint: 'Minimum R ${_minimumWithdrawal.toStringAsFixed(0)}',
+                    prefixText: 'R ',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                  ),
+                  _withdrawField('Bank name', bankCtrl, hint: 'e.g. FNB'),
+                  _withdrawField(
+                    'Account holder',
+                    holderCtrl,
+                    hint: 'Name on the account',
+                  ),
+                  _withdrawField(
+                    'Account number',
+                    accountCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 20,
+                  ),
+                  _withdrawField(
+                    'Branch code',
+                    branchCtrl,
+                    hint: 'e.g. 250655',
+                    keyboardType: TextInputType.number,
+                    maxLength: 10,
+                  ),
+                  if (guard?.pinSet == true)
+                    _withdrawField(
+                      'Wallet PIN',
+                      pinCtrl,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      obscure: true,
+                    ),
+                  if (guard?.passwordForLargeWithdrawals == true)
+                    _withdrawField(
+                      'Account password',
+                      passwordCtrl,
+                      hint:
+                          'Needed for R ${guard!.largeWithdrawal.toStringAsFixed(0)} or more',
+                      obscure: true,
+                    ),
+                  if (guard?.dailyLimit != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Daily limit R ${guard!.dailyLimit!.toStringAsFixed(0)}: '
+                        'R ${(guard!.dailyLimit! - guard!.spentToday).clamp(0, double.infinity).toStringAsFixed(2)} left today.',
+                        style: AppTextStyles.caption,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final amount = double.tryParse(
+                                amountCtrl.text.trim().replaceAll(',', '.'),
+                              );
+                              final messenger = ScaffoldMessenger.of(ctx);
+                              String? problem;
+                              if (amount == null ||
+                                  amount < _minimumWithdrawal) {
+                                problem =
+                                    'The minimum withdrawal is R ${_minimumWithdrawal.toStringAsFixed(0)}.';
+                              } else if (amount > _balance) {
+                                problem =
+                                    'You only have R ${_balance.toStringAsFixed(2)} available.';
+                              } else if (bankCtrl.text.trim().isEmpty ||
+                                  holderCtrl.text.trim().isEmpty ||
+                                  accountCtrl.text.trim().length < 5 ||
+                                  branchCtrl.text.trim().isEmpty) {
+                                problem =
+                                    'Please fill in all your bank details.';
+                              } else if (guard?.pinSet == true &&
+                                  pinCtrl.text.isEmpty) {
+                                problem = 'Enter your wallet PIN.';
+                              } else if (guard?.passwordForLargeWithdrawals ==
+                                      true &&
+                                  amount >= guard!.largeWithdrawal &&
+                                  passwordCtrl.text.isEmpty) {
+                                problem =
+                                    'Enter your account password for withdrawals of R ${guard!.largeWithdrawal.toStringAsFixed(0)} or more.';
+                              }
+                              if (problem != null) {
+                                messenger.showSnackBar(
+                                  SnackBar(content: Text(problem)),
+                                );
+                                return;
+                              }
+                              setSheetState(() => submitting = true);
+                              final navigator = Navigator.of(ctx);
+                              try {
+                                await ApiService.post(
+                                  '/shop/wallet/withdrawals',
+                                  {
+                                    'amount': amount,
+                                    'bankName': bankCtrl.text.trim(),
+                                    'accountHolder': holderCtrl.text.trim(),
+                                    'accountNumber': accountCtrl.text.trim(),
+                                    'branchCode': branchCtrl.text.trim(),
+                                    if (pinCtrl.text.isNotEmpty)
+                                      'pin': pinCtrl.text,
+                                    if (passwordCtrl.text.isNotEmpty)
+                                      'password': passwordCtrl.text,
+                                  },
+                                );
+                                navigator.pop();
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Withdrawal requested. We will pay it into your bank account.',
+                                    ),
+                                    backgroundColor: AppColors.success,
+                                  ),
+                                );
+                                _loadWallet();
+                              } catch (error) {
+                                if (ctx.mounted) {
+                                  messenger.showSnackBar(
+                                    SnackBar(content: Text(error.toString())),
+                                  );
+                                }
+                              } finally {
+                                if (ctx.mounted) {
+                                  setSheetState(() => submitting = false);
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.info,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        submitting ? 'Submitting...' : 'Request Withdrawal',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
   void _showStatementsSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.all(24),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.divider,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.receipt_long_rounded,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('Statements', style: AppTextStyles.h3),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _statementItem(
-                'All time',
-                'R ${_totalSpent.toStringAsFixed(2)}',
-                '$_totalOrders orders',
-              ),
-              const SizedBox(height: 20),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.info.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.info_outline,
-                      color: AppColors.info,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'PDF statement download will be available soon.',
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.info,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text('Close'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    showStatementSheet(
+      context,
+      summaryLabel: 'All time: $_totalOrders orders',
+      summaryValue: 'R ${_totalSpent.toStringAsFixed(2)}',
     );
   }
 
-  Widget _statementItem(String month, String total, String count) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FA),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.calendar_month,
-              color: AppColors.accent,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  month,
-                  style: AppTextStyles.body.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(count, style: AppTextStyles.caption),
-              ],
-            ),
-          ),
-          Text(
-            total,
-            style: AppTextStyles.body.copyWith(
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showSettingsSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.all(24),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.divider,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.settings_outlined,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('Wallet Settings', style: AppTextStyles.h3),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _settingItem(
-                Icons.lock_outline,
-                'Transaction PIN',
-                'Set a PIN for transfers',
-                true,
-              ),
-              const SizedBox(height: 10),
-              _settingItem(
-                Icons.notifications_outlined,
-                'Transaction Alerts',
-                'Get notified on wallet activity',
-                true,
-              ),
-              const SizedBox(height: 10),
-              _settingItem(
-                Icons.speed,
-                'Daily Limit',
-                'Set a daily spending limit',
-                false,
-              ),
-              const SizedBox(height: 10),
-              _settingItem(
-                Icons.account_balance,
-                'Linked Bank',
-                'No bank linked yet',
-                false,
-              ),
-              const SizedBox(height: 10),
-              _settingItem(
-                Icons.security,
-                'Two-Factor Auth',
-                'Extra security for large transfers',
-                true,
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text('Done'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _settingItem(
-    IconData icon,
-    String title,
-    String subtitle,
-    bool hasToggle,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FA),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: AppColors.textSecondary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textHint,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // None of these settings are available yet, so don't show switches
-          // that look switched on (e.g. a PIN or 2FA that doesn't exist).
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.textHint.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              'Soon',
-              style: AppTextStyles.caption.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showSettingsSheet() => showWalletSettingsSheet(context);
 }

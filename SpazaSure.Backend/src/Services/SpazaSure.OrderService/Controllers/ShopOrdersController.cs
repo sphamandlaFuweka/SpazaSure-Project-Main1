@@ -301,6 +301,11 @@ public class ShopOrdersController(
                     return BadRequest(ApiResponse.Fail(
                         $"Your wallet balance is R{Math.Max(available, 0):N2} but this order is R{checkoutTotal:N2}. Top up your wallet or choose another payment method."));
                 }
+                // The shop's own daily limit on what leaves the wallet (the new orders are already counted)
+                var walletSettings = await WalletGuard.LoadAsync(db, shop.Id);
+                if (walletSettings?.DailyLimit is not null
+                    && WalletGuard.LimitProblem(walletSettings, await WalletGuard.SpentTodayAsync(db, shop.Id, DateTime.UtcNow), checkoutTotal) is { } overLimit)
+                    return BadRequest(ApiResponse.Fail(overLimit));
             }
 
             await transaction.CommitAsync();

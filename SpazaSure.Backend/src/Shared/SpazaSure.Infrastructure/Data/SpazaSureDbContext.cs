@@ -48,6 +48,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
     public DbSet<ShopConversation> ShopConversations => Set<ShopConversation>();
     public DbSet<ShopMessage> ShopMessages => Set<ShopMessage>();
     public DbSet<ShopWalletLedgerEntry> ShopWalletLedgerEntries => Set<ShopWalletLedgerEntry>();
+    public DbSet<ShopWalletSettings> ShopWalletSettings => Set<ShopWalletSettings>();
     public DbSet<ShopReview> ShopReviews => Set<ShopReview>();
     public DbSet<ShopBusinessProfile> ShopBusinessProfiles => Set<ShopBusinessProfile>();
     public DbSet<ShopStockItem> ShopStockItems => Set<ShopStockItem>();
@@ -399,6 +400,15 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
             e.HasIndex(t => new { t.ShopId, t.CreatedAt });
             e.HasIndex(t => t.SourceId);
             e.HasOne(t => t.Shop).WithMany().HasForeignKey(t => t.ShopId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<ShopWalletSettings>(e =>
+        {
+            e.ToTable("shop_wallet_settings");
+            e.HasIndex(w => w.ShopId).IsUnique();
+            e.Property(w => w.PinHash).HasMaxLength(200);
+            e.Property(w => w.DailyLimit).HasPrecision(18, 2);
+            e.HasOne(w => w.Shop).WithMany().HasForeignKey(w => w.ShopId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<BillingProfile>(e =>

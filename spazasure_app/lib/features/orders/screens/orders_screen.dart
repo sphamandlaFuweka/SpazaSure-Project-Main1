@@ -9,6 +9,7 @@ import 'package:spazasure_app/features/orders/widgets/unpaid_order_actions.dart'
 import 'package:spazasure_app/models/models.dart';
 import 'package:spazasure_app/services/order_service.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
+import 'package:spazasure_app/features/wallet/widgets/statement_sheet.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -50,6 +51,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
       appBar: BrandAppBar(
         title: const Text('My Orders'),
         actions: [
+          IconButton(
+            tooltip: 'Download statement',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () => showStatementSheet(context),
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),

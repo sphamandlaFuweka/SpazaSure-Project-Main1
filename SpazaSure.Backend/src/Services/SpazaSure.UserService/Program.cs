@@ -45,6 +45,7 @@ builder.Services.AddHttpClient<GeocodingService>(client =>
 });
 builder.Services.AddHttpClient<PaystackPaymentService>();
 builder.Services.AddScoped<ShopAcademyService>();
+builder.Services.AddSingleton<StatementLinks>();
 // Gives every saved shop/supplier address map coordinates, in the background
 builder.Services.AddSingleton<AddressGeocodingSignal>();
 builder.Services.AddHostedService<AddressGeocodingWorker>();

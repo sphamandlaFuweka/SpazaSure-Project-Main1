@@ -3579,6 +3579,57 @@ namespace SpazaSure.Infrastructure.Migrations
                     b.ToTable("shop_wallet_ledger_entries", (string)null);
                 });
 
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.ShopWalletSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal?>("DailyLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("daily_limit");
+
+                    b.Property<bool>("PasswordForLargeWithdrawals")
+                        .HasColumnType("boolean")
+                        .HasColumnName("password_for_large_withdrawals");
+
+                    b.Property<int>("PinFailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("pin_failed_attempts");
+
+                    b.Property<string>("PinHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pin_hash");
+
+                    b.Property<DateTime?>("PinLockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pin_locked_until");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shop_wallet_settings");
+
+                    b.HasIndex("ShopId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shop_wallet_settings_shop_id");
+
+                    b.ToTable("shop_wallet_settings", (string)null);
+                });
+
             modelBuilder.Entity("SpazaSure.Infrastructure.Entities.ShopWalletTransaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5306,6 +5357,18 @@ namespace SpazaSure.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_shop_wallet_ledger_entries_spaza_shops_shop_id");
+
+                    b.Navigation("Shop");
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.ShopWalletSettings", b =>
+                {
+                    b.HasOne("SpazaSure.Infrastructure.Entities.SpazaShop", "Shop")
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shop_wallet_settings_spaza_shop_shop_id");
 
                     b.Navigation("Shop");
                 });

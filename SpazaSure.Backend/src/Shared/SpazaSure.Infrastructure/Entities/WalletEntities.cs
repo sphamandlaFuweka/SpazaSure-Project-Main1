@@ -34,3 +34,22 @@ public class ShopWalletLedgerEntry : BaseEntity
     public string? Reference { get; set; }
     public SpazaShop Shop { get; set; } = null!;
 }
+/// <summary>
+/// A shop's own safety settings for its wallet: a PIN needed to withdraw, a daily cap on what can
+/// leave the wallet, and an optional password check on large withdrawals. One row per shop,
+/// created the first time the shop changes a setting.
+/// </summary>
+public class ShopWalletSettings : BaseEntity
+{
+    public Guid ShopId { get; set; }
+    /// <summary>PBKDF2 hash of the wallet PIN; null when no PIN is set.</summary>
+    public string? PinHash { get; set; }
+    public int PinFailedAttempts { get; set; }
+    /// <summary>Wrong PINs lock withdrawals until this time.</summary>
+    public DateTime? PinLockedUntil { get; set; }
+    /// <summary>Most that can leave the wallet in one day (orders paid from it and withdrawals); null for no limit.</summary>
+    public decimal? DailyLimit { get; set; }
+    /// <summary>Large withdrawals also need the account password.</summary>
+    public bool PasswordForLargeWithdrawals { get; set; }
+    public SpazaShop Shop { get; set; } = null!;
+}

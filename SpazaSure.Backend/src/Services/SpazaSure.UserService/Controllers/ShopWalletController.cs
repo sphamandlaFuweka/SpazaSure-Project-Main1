@@ -138,10 +138,14 @@ public class ShopWalletController(SpazaSureDbContext db, PaystackPaymentService 
             return BadRequest(ApiResponse.Fail(
                 $"Withdrawals must be between R{MinimumWithdrawal:N0} and R{MaximumWithdrawal:N0} with at most two decimal places."));
 
-        var bankName = req.BankName?.Trim();
-        var holder = req.AccountHolder?.Trim();
-        var accountNumber = new string((req.AccountNumber ?? "").Where(char.IsDigit).ToArray());
-        var branchCode = new string((req.BranchCode ?? "").Where(char.IsDigit).ToArray());
+        // No bank details sent: pay into the linked bank account (the payout account under Billing)
+        var linked = string.IsNullOrWhiteSpace(req.AccountNumber)
+            ? await db.BillingProfiles.AsNoTracking().FirstOrDefaultAsync(b => b.UserId == UserId)
+            : null;
+        var bankName = (linked?.BankName ?? req.BankName)?.Trim();
+        var holder = (linked?.AccountHolder ?? req.AccountHolder)?.Trim();
+        var accountNumber = new string((linked?.AccountNumber ?? req.AccountNumber ?? "").Where(char.IsDigit).ToArray());
+        var branchCode = new string((linked?.BranchCode ?? req.BranchCode ?? "").Where(char.IsDigit).ToArray());
         if (string.IsNullOrEmpty(bankName) || string.IsNullOrEmpty(holder))
             return BadRequest(ApiResponse.Fail("Enter the bank name and the account holder's name."));
         if (accountNumber.Length is < 6 or > 20)
@@ -165,6 +169,26 @@ public class ShopWalletController(SpazaSureDbContext db, PaystackPaymentService 
         if (req.Amount > balance)
             return BadRequest(ApiResponse.Fail($"Your wallet balance is R{Math.Max(balance, 0):N2}, which is less than R{req.Amount:N2}."));
 
+        // The shop's own wallet settings: PIN, daily limit, password for large withdrawals
+        var settings = await WalletGuard.LoadAsync(db, shop.Id);
+        var now = DateTime.UtcNow;
+        if (WalletGuard.CheckPin(settings, req.Pin, now) is { } wrongPin)
+        {
+            // Keep the count of wrong PINs (nothing else was changed)
+            await db.SaveChangesAsync();
+            await dbTransaction.CommitAsync();
+            return BadRequest(ApiResponse.Fail(wrongPin, ["pin_required"]));
+        }
+        if (WalletGuard.LimitProblem(settings, await WalletGuard.SpentTodayAsync(db, shop.Id, now) + req.Amount, req.Amount) is { } overLimit)
+            return BadRequest(ApiResponse.Fail(overLimit));
+        if (settings is { PasswordForLargeWithdrawals: true } && req.Amount >= WalletGuard.LargeWithdrawal)
+        {
+            var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == UserId);
+            if (!ShopWalletSettingsController.PasswordMatches(user, req.Password))
+                return BadRequest(ApiResponse.Fail(
+                    $"Withdrawals of R{WalletGuard.LargeWithdrawal:N0} or more need your account password.", ["password_required"]));
+        }
+
         var withdrawal = new ShopWalletTransaction
         {
             ShopId = shop.Id, Amount = req.Amount, Type = ShopWallet.Withdrawal, Status = "pending",
@@ -177,6 +201,9 @@ public class ShopWalletController(SpazaSureDbContext db, PaystackPaymentService 
         await ShopWallet.SyncWithdrawalAsync(db, withdrawal);
         await db.SaveChangesAsync();
         await dbTransaction.CommitAsync();
+        events.PublishNotification(UserId.ToString(), "wallet", "Withdrawal requested",
+            $"R{req.Amount:N2} is on its way to your {bankName} account ending {accountNumber[^Math.Min(4, accountNumber.Length)..]} (ref {withdrawal.Reference}).",
+            referenceId: withdrawal.Id.ToString());
 
         return Ok(ApiResponse<object>.Ok(new
         {
@@ -359,7 +386,9 @@ public class ShopWalletController(SpazaSureDbContext db, PaystackPaymentService 
 
 public record WalletTopUpRequest(decimal Amount, string? Method, string? Reference, string? Notes);
 public record PaystackWalletTopUpRequest(decimal Amount);
-public record WalletWithdrawalRequest(decimal Amount, string? BankName, string? AccountHolder, string? AccountNumber, string? BranchCode);
+public record WalletWithdrawalRequest(
+    decimal Amount, string? BankName, string? AccountHolder, string? AccountNumber, string? BranchCode,
+    string? Pin = null, string? Password = null);
 public record WalletActivity(
     Guid Id,
     string Type,

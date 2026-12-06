@@ -2435,4 +2435,24 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261206183248_AddScanRecords', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- A shop's own wallet safety settings: PIN for withdrawals, daily limit, password for large withdrawals
+CREATE TABLE IF NOT EXISTS shop_wallet_settings (
+    id uuid NOT NULL,
+    shop_id uuid NOT NULL,
+    pin_hash character varying(200),
+    pin_failed_attempts integer NOT NULL,
+    pin_locked_until timestamp with time zone,
+    daily_limit numeric(18,2),
+    password_for_large_withdrawals boolean NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_shop_wallet_settings PRIMARY KEY (id),
+    CONSTRAINT fk_shop_wallet_settings_spaza_shop_shop_id FOREIGN KEY (shop_id) REFERENCES spaza_shops (id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_shop_wallet_settings_shop_id ON shop_wallet_settings (shop_id);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261206190217_AddShopWalletSettings', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;
