@@ -2,7 +2,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ScanLine, Users, ShieldCheck, Package, ShoppingCart, Bell,
   BarChart2, Settings, LogOut, ChevronLeft, ChevronRight, Flag, MapPin, UsersRound, Wallet, Landmark, Banknote, ArrowUpFromLine, ClipboardList,
-  KeyRound, UserX, Truck, MessageSquareHeart, ListPlus, MailCheck, MessageSquareText, GraduationCap,
+  KeyRound, UserX, Truck, MessageSquareHeart, ListPlus, MailCheck, MessageSquareText, GraduationCap, Newspaper,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useEffect } from 'react';
@@ -86,6 +86,7 @@ export default function AdminSidebar({ collapsed, onToggle, mobileOpen, onClose 
         { to: '/admin/waitlist',      icon: ListPlus,  label: 'Waitlist' },
         { to: '/admin/emails',        icon: MailCheck, label: 'Automated Emails' },
         { to: '/admin/sms',           icon: MessageSquareText, label: 'SMS Announcements' },
+        { to: '/admin/news',          icon: Newspaper, label: 'App News' },
         { to: '/admin/notifications', icon: Bell,      label: 'Notifications' },
       ],
     },

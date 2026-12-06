@@ -63,6 +63,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
     public DbSet<SavedCard> SavedCards => Set<SavedCard>();
     public DbSet<CustomerScanEvent> CustomerScanEvents => Set<CustomerScanEvent>();
     public DbSet<ScanRecord> ScanRecords => Set<ScanRecord>();
+    public DbSet<NewsArticle> NewsArticles => Set<NewsArticle>();
     public DbSet<CustomerRewardTransaction> CustomerRewardTransactions => Set<CustomerRewardTransaction>();
     public DbSet<CustomerVoucher> CustomerVouchers => Set<CustomerVoucher>();
     public DbSet<Report> Reports => Set<Report>();
@@ -290,6 +291,17 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
                 .HasFilter("\"payment_provider_subscription_code\" IS NOT NULL");
             e.HasIndex(s => s.PaymentProviderCheckoutReference).IsUnique()
                 .HasFilter("\"payment_provider_checkout_reference\" IS NOT NULL");
+        });
+
+        model.Entity<NewsArticle>(e =>
+        {
+            e.ToTable("news_articles");
+            e.HasIndex(n => new { n.IsPublished, n.PublishedOn });
+            e.Property(n => n.Category).HasMaxLength(80);
+            e.Property(n => n.Title).HasMaxLength(300);
+            e.Property(n => n.Summary).HasMaxLength(4000);
+            e.Property(n => n.Body).HasMaxLength(20000);
+            e.Property(n => n.Source).HasMaxLength(300);
         });
 
         model.Entity<ScanRecord>(e =>

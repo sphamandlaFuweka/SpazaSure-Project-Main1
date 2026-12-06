@@ -817,6 +817,23 @@ export const adminScansApi = {
     api.get('/admin/scans', { params }).then((r) => unwrap<{ total: number; page: number; pageSize: number; items: ScanRecordRow[]; summary: ScanSummary }>(r)),
 };
 
+export interface NewsLink { label: string; url: string }
+export interface NewsStoryInput {
+  category: string; date: string; title: string; summary: string; source: string;
+  body?: string | null; links: NewsLink[]; isPublished: boolean;
+}
+export interface NewsStory extends NewsStoryInput { id: string; createdAt: string; updatedAt?: string | null }
+
+/** Stories in the app's News tab. */
+export const adminNewsApi = {
+  list: () => api.get('/admin/news').then((r) => unwrap<NewsStory[]>(r)),
+  create: (body: NewsStoryInput) =>
+    api.post('/admin/news', body).then((r) => ({ story: unwrap<NewsStory>(r), message: r.data?.message as string | undefined })),
+  update: (id: string, body: NewsStoryInput) =>
+    api.put(`/admin/news/${id}`, body).then((r) => ({ story: unwrap<NewsStory>(r), message: r.data?.message as string | undefined })),
+  delete: (id: string) => api.delete(`/admin/news/${id}`).then((r) => r.data as { message?: string }),
+};
+
 export const adminTeamApi = {
   me: () => api.get('/admin/me').then((r) => unwrap<AdminProfile>(r)),
   /** Any admin can change the name on their own account */

@@ -2455,4 +2455,43 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261206190217_AddShopWalletSettings', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- News tab stories, managed by admins (seeded with the stories that used to be built into the app)
+CREATE TABLE IF NOT EXISTS news_articles (
+    id uuid NOT NULL,
+    category character varying(80) NOT NULL,
+    published_on date NOT NULL,
+    title character varying(300) NOT NULL,
+    summary character varying(4000) NOT NULL,
+    body character varying(20000),
+    source character varying(300) NOT NULL,
+    links_json text NOT NULL,
+    is_published boolean NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_news_articles PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS ix_news_articles_is_published_published_on ON news_articles (is_published, published_on);
+
+-- Seeded only the first time, so stories an admin deletes don't come back on the next deploy
+INSERT INTO news_articles (id, category, published_on, title, summary, body, source, links_json, is_published, created_at, updated_at)
+SELECT v.id::uuid, v.category, v.published_on, v.title, v.summary, v.body, v.source, v.links_json, v.is_published, v.created_at, v.updated_at
+FROM (VALUES
+    ('02b5103f-d0f1-5fbc-9808-443e631dc6ee', 'Research report', DATE '2026-09-03', 'ECMX study estimates illicit trade across 12 sectors', 'A Your Choice Has Power release summarizes an Econometrix estimate of R280 billion in illicit trade across 12 sectors. This is an industry-commissioned estimate of illicit trade broadly, not an official measure or a counterfeit-goods-only figure.', NULL, 'Your Choice Has Power; Econometrix', '[{"label": "Read the release", "url": "https://ychp.co.za/assets/press-releases/CGCSA-ECMX-Illicit-Trade-Study-press-release-03-09-2026.pdf"}, {"label": "Open the report", "url": "https://ychp.co.za/assets/press-releases/Impact-of-Illicit-Trade-ECMX-28-AUG-2026.pdf"}]', TRUE, now(), now()),
+    ('bbefa733-f314-54b4-97f1-0f8b011fd65d', 'South African video report', DATE '2026-07-17', 'SABC revisits spaza-shop enforcement after the food-safety probe', 'SABC News interviews Vusumuzi Dlamini about spaza-shop operators and enforcement systems in connection with the 2024 food-poisoning incidents.', NULL, 'SABC News', '[{"label": "Watch the SABC interview", "url": "https://www.youtube.com/watch?v=bW7NTC5DuUM"}]', TRUE, now(), now()),
+    ('8754f987-daf3-5725-98cd-3320903c524d', 'Policy update', DATE '2026-05-15', 'South Africa bans agricultural remedies containing terbufos', 'A prohibition published in the Government Gazette on 8 May bars the sale, use and other handling of agricultural remedies containing terbufos. Reporting notes that the exact exposure pathway in the 2024 Naledi deaths remained uncertain.', NULL, 'Mail & Guardian; Department of Health advisory', '[{"label": "Read Mail & Guardian", "url": "https://mg.co.za/the-green-guardian/2026-05-15-agriculture-minister-bans-toxic-pesticide-tied-to-soweto-child-deaths/"}, {"label": "Open the health advisory", "url": "https://www.health.gov.za/wp-content/uploads/2025/12/BANNING-OF-TERBUFOS-advisory.pdf"}]', TRUE, now(), now()),
+    ('2c043b06-c5c9-567d-89d3-8cc4965261ac', 'Fact-check', DATE '2025-02-19', 'Africa Check examines viral claims about more child deaths', 'Africa Check reviewed social-media claims of additional spaza-shop poisoning deaths and found them to be false. Verify urgent health claims before sharing them.', NULL, 'Africa Check', '[{"label": "Read the fact-check", "url": "https://africacheck.org/fact-checks/meta-programme-fact-checks/social-media-reports-more-deaths-south-african-children"}]', TRUE, now(), now()),
+    ('2b6d65ab-1d45-58b6-999a-9ae4445dcbfd', 'Analysis', DATE '2025-02-05', 'Researchers assess South Africa’s response to food poisoning', 'Researchers argue that enforcement and registration alone cannot address the crisis. Their analysis also points to environmental health capacity and underlying local conditions.', NULL, 'Gauteng City-Region Observatory; The Conversation', '[{"label": "Read The Conversation", "url": "https://theconversation.com/south-africas-food-poisoning-crisis-the-governments-response-isnt-dealing-with-the-real-issues-245951"}]', TRUE, now(), now()),
+    ('1b73e647-746d-591d-b1f6-72b9d926a54e', 'Counterfeit goods', DATE '2025-01-20', 'News24 reports counterfeit-condom concerns in spaza shops', 'This report covers a counterfeit-goods concern distinct from the food-borne illness investigations. Product authenticity and food safety are related consumer concerns, but they are not the same issue.', NULL, 'News24', '[{"label": "Read News24", "url": "https://www.news24.com/life/wellness/counterfeit-crisis-how-south-africas-spaza-shops-shifted-from-food-frights-to-condom-conundrums-20250117"}]', TRUE, now(), now()),
+    ('05bfca13-d0f1-55b6-9a14-56fc1462dfca', 'Official update', DATE '2024-11-15', 'National address sets out the 2024 food-borne illness response', 'The address reported 890 food-borne illness incidents across provinces since September and at least 22 child deaths. It said tests linked six Naledi deaths to terbufos and found traces on a snack packet; later reporting noted that the precise exposure pathway remained unclear.', NULL, 'The Presidency; SABC News; Mail & Guardian', '[{"label": "Read the government address", "url": "https://www.gov.za/news/speeches/president-cyril-ramaphosa-address-food-borne-illnesses-15-nov-2024"}, {"label": "Watch SABC’s video report", "url": "https://www.youtube.com/watch?v=NcNRwpd4s7A"}, {"label": "Read the later update", "url": "https://mg.co.za/the-green-guardian/2026-05-15-agriculture-minister-bans-toxic-pesticide-tied-to-soweto-child-deaths/"}]', TRUE, now(), now()),
+    ('b41c53d5-fc38-5c74-8e14-4d9a050bc0a6', 'Early provincial tally', DATE '2024-11-11', 'Gauteng reports an early tally of food-borne illness deaths', 'SAnews reported preliminary Gauteng figures of 23 deaths and at least 441 poisoning cases. These were an early provincial update, different in date and scope from later national figures.', NULL, 'SAnews', '[{"label": "Read SAnews", "url": "https://www.sanews.gov.za/south-africa/food-borne-poisoning-claims-23-lives"}]', TRUE, now(), now()),
+    ('9dbcccb7-65f0-5c1a-99a8-fe615a49c234', 'South African video report', DATE '2024-11-06', 'SABC reports on spaza-shop compliance inspections', 'This report covers authorities inspecting shops and checking compliance during the 2024 food-poisoning response.', NULL, 'SABC News', '[{"label": "Watch the SABC report", "url": "https://www.youtube.com/watch?v=tMaCr8PnQjc"}]', TRUE, now(), now()),
+    ('5edd2473-05b0-57bf-9168-192ce8b08fe1', 'News report & video', DATE '2024-10-21', 'SABC reports on the early investigation and health response', 'Health authorities were investigating suspected cases and had deployed environmental-health practitioners. The report includes an interview with the Health Minister.', NULL, 'SABC News', '[{"label": "Read the SABC report", "url": "https://www.sabcnews.com/sabcnews/authorities-investigating-spaza-shop-food-poisoning-cases/"}, {"label": "Watch the embedded interview", "url": "https://www.youtube.com/watch?v=dZ-Ip6G4FSI"}]', TRUE, now(), now())
+) AS v(id, category, published_on, title, summary, body, source, links_json, is_published, created_at, updated_at)
+WHERE NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261206191725_AddNewsArticles')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261206191725_AddNewsArticles', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

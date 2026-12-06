@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spazasure_app/services/api_service.dart';
 import 'package:spazasure_app/core/constants/app_colors.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
@@ -12,13 +17,81 @@ class NewsScreen extends StatefulWidget {
 }
 
 class _NewsScreenState extends State<NewsScreen> {
+  static const _cacheKey = 'news_v1';
+
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
+  /// The stories shown: the latest from SpazaSure, the last ones loaded when offline, or the
+  /// ones built into the app before anything has loaded.
+  List<_NewsArticle> _all = _articles;
+  bool _refreshing = false;
+  DateTime? _updatedAt;
+  bool _offline = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCached().then((_) => _refresh());
+  }
+
+  Future<void> _loadCached() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return;
+      final cached = jsonDecode(raw) as Map<String, dynamic>;
+      final items = _NewsArticle.listFromJson(cached['items']);
+      if (items.isEmpty || !mounted) return;
+      setState(() {
+        _all = items;
+        _updatedAt = DateTime.tryParse('${cached['at']}');
+      });
+    } catch (_) {}
+  }
+
+  /// Gets the latest stories. Pull down on the list to run it again.
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      final res = await ApiService.get('/public/news');
+      final data = res['data'] as Map<String, dynamic>? ?? const {};
+      final items = _NewsArticle.listFromJson(data['items']);
+      final now = DateTime.now();
+      if (items.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          _cacheKey,
+          jsonEncode({'items': data['items'], 'at': now.toIso8601String()}),
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        if (items.isNotEmpty) _all = items;
+        _updatedAt = now;
+        _offline = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _offline = true);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  String get _statusLine {
+    if (_offline) {
+      return 'Offline. Showing the stories loaded last. Pull down to try again.';
+    }
+    final at = _updatedAt;
+    if (at == null) return 'Pull down to check for the latest stories.';
+    return 'Updated ${DateFormat('d MMM, HH:mm').format(at)}. Pull down to refresh.';
+  }
+
   List<_NewsArticle> get _filteredArticles {
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return _articles;
-    return _articles
+    if (query.isEmpty) return _all;
+    return _all
         .where(
           (article) =>
               article.category.toLowerCase().contains(query) ||
@@ -56,13 +129,45 @@ class _NewsScreenState extends State<NewsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'A manually curated archive of South African coverage on '
-                'illicit trade, counterfeit goods and food safety. Not a live '
-                'news feed.',
+                'South African coverage on illicit trade, counterfeit goods '
+                'and food safety, chosen by the SpazaSure team.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: AppColors.textSecondary,
                   height: 1.4,
                 ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (_refreshing)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    Icon(
+                      _offline
+                          ? Icons.cloud_off_rounded
+                          : Icons.refresh_rounded,
+                      size: 14,
+                      color: AppColors.textHint,
+                    ),
+                  if (!_refreshing) const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _refreshing
+                          ? 'Checking for the latest stories...'
+                          : _statusLine,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textHint,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               TextField(
@@ -101,31 +206,36 @@ class _NewsScreenState extends State<NewsScreen> {
           ),
         ),
         Expanded(
-          child: _filteredArticles.isEmpty
-              ? Center(
-                  child: Padding(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: _filteredArticles.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No coverage matches “${_searchController.text}”.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textSecondary,
+                    children: [
+                      Text(
+                        'No coverage matches “${_searchController.text}”.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                  children: [
-                    const _ContextNote(),
-                    const SizedBox(height: 12),
-                    for (final article in _filteredArticles) ...[
-                      _NewsArticleCard(article: article),
-                      const SizedBox(height: 12),
                     ],
-                    const _SafetyNote(),
-                  ],
-                ),
+                  )
+                : ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                    children: [
+                      const _ContextNote(),
+                      const SizedBox(height: 12),
+                      for (final article in _filteredArticles) ...[
+                        _NewsArticleCard(article: article),
+                        const SizedBox(height: 12),
+                      ],
+                      const _SafetyNote(),
+                    ],
+                  ),
+          ),
         ),
       ],
     ),
@@ -324,6 +434,14 @@ class _NewsLink {
 
   const _NewsLink(this.label, this.url);
 
+  static _NewsLink? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final label = '${j['label'] ?? ''}'.trim();
+    final url = '${j['url'] ?? ''}'.trim();
+    if (label.isEmpty || !url.startsWith('https://')) return null;
+    return _NewsLink(label, url);
+  }
+
   /// The YouTube video's id, or null when the link isn't a YouTube video.
   String? get youtubeId {
     final uri = Uri.tryParse(url);
@@ -354,6 +472,9 @@ class _NewsArticle {
   final String source;
   final List<_NewsLink> links;
 
+  /// Longer text for the story's own page, when SpazaSure wrote one
+  final String? body;
+
   const _NewsArticle({
     required this.category,
     required this.date,
@@ -361,7 +482,33 @@ class _NewsArticle {
     required this.summary,
     required this.source,
     this.links = const [],
+    this.body,
   });
+
+  /// A story from the server; its date ("2026-09-03") is shown as "3 September 2026".
+  static _NewsArticle? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final title = '${j['title'] ?? ''}'.trim();
+    if (title.isEmpty) return null;
+    final day = DateTime.tryParse('${j['date'] ?? ''}');
+    final body = '${j['body'] ?? ''}'.trim();
+    return _NewsArticle(
+      category: '${j['category'] ?? 'News'}',
+      date: day == null ? '' : DateFormat('d MMMM yyyy').format(day),
+      title: title,
+      summary: '${j['summary'] ?? ''}',
+      source: '${j['source'] ?? ''}',
+      body: body.isEmpty ? null : body,
+      links: [
+        for (final l in (j['links'] as List? ?? const []))
+          ?_NewsLink.fromJson(l),
+      ],
+    );
+  }
+
+  static List<_NewsArticle> listFromJson(dynamic items) => [
+    for (final j in (items as List? ?? const [])) ?_NewsArticle.fromJson(j),
+  ];
 
   /// The first video, shown as the story's picture.
   _NewsLink? get video => links.where((l) => l.isVideo).firstOrNull;
@@ -415,6 +562,16 @@ class _NewsArticleScreen extends StatelessWidget {
             article.summary,
             style: text.bodyLarge?.copyWith(color: AppColors.ink, height: 1.6),
           ),
+          if (article.body != null) ...[
+            const SizedBox(height: 12),
+            SelectableText(
+              article.body!,
+              style: text.bodyLarge?.copyWith(
+                color: AppColors.ink,
+                height: 1.6,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
