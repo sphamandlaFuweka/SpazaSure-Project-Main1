@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/notifications/screens/notification_detail_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -72,10 +73,7 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
           // Let the splash screen finish routing to home first
           Future.delayed(
             const Duration(seconds: 2),
-            () => _navigateFor(
-              pending['type']?.toString() ?? 'system',
-              pending['referenceId']?.toString(),
-            ),
+            () => _openPushed(pending),
           );
         }
       } else {
@@ -159,13 +157,35 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
     Future.delayed(const Duration(milliseconds: 350), _showNext);
   }
 
+  /// A tapped pop-up opens that notification on its own page (marked read there).
   void _open(AppNotification n) {
     _dismiss();
-    NotificationService.markAsRead(n.id);
-    if (NotificationPopupHost.unreadCount.value > 0) {
-      NotificationPopupHost.unreadCount.value--;
+    widget.navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailScreen(notification: n),
+      ),
+    );
+  }
+
+  /// A tapped phone notification opens that exact notification. Older pushes without an
+  /// id go to what they were about, as before.
+  void _openPushed(Map<String, dynamic> data) {
+    final id = data['notificationId']?.toString() ?? '';
+    final type = data['type']?.toString() ?? 'system';
+    final referenceId = data['referenceId']?.toString();
+    if (id.isEmpty) {
+      _navigateFor(type, referenceId);
+      return;
     }
-    _navigateFor(n.type, n.referenceId);
+    widget.navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailScreen(
+          notificationId: id,
+          fallbackType: type,
+          fallbackReferenceId: referenceId,
+        ),
+      ),
+    );
   }
 
   /// Opens what the notification is about; ones without a screen (account, system)
@@ -183,13 +203,12 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
 
   /// The user tapped a phone notification
   void _openFromPush(Map<String, dynamic> data) {
-    final type = data['type']?.toString() ?? 'system';
     if (!_loggedIn) {
       _pendingPush = data; // opened once the session has loaded
       return;
     }
     _check();
-    _navigateFor(type, data['referenceId']?.toString());
+    _openPushed(data);
   }
 
   @override

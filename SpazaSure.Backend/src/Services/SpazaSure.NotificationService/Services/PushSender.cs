@@ -54,7 +54,7 @@ public sealed class PushSender
     /// Returns true when it reached at least one phone.
     /// </summary>
     public async Task<bool> SendAsync(NotificationDbContext db, string userId, string title, string body,
-        string type, string? referenceId, bool highPriority, CancellationToken ct = default)
+        string type, string? referenceId, bool highPriority, CancellationToken ct = default, string? notificationId = null)
     {
         if (_messaging is null) return false;
 
@@ -69,6 +69,8 @@ public sealed class PushSender
             {
                 ["type"] = type,
                 ["referenceId"] = referenceId ?? "",
+                // So a tap opens this exact notification in the app
+                ["notificationId"] = notificationId ?? "",
             },
             Android = new AndroidConfig
             {

@@ -136,6 +136,28 @@ class NotificationService {
     }
   }
 
+  /// One notification by id (e.g. the one a phone notification was about), or null.
+  static Future<AppNotification?> getOne(String id) async {
+    try {
+      final res = await ApiService.get('/shop/notifications/$id');
+      final n = res['data'];
+      if (n is! Map) return null;
+      return AppNotification(
+        id: n['id']?.toString() ?? id,
+        title: n['title']?.toString() ?? '',
+        body: (n['message'] ?? n['body'] ?? '').toString(),
+        type: n['type']?.toString() ?? 'system',
+        createdAt:
+            DateTime.tryParse(n['createdAt']?.toString() ?? '') ??
+            DateTime.now(),
+        isRead: n['isRead'] == true,
+        referenceId: n['referenceId']?.toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Get unread notification count
   static Future<int> getUnreadCount() async {
     try {

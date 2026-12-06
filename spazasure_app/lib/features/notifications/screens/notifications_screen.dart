@@ -1,3 +1,4 @@
+import 'package:spazasure_app/features/notifications/screens/notification_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:spazasure_app/core/constants/app_colors.dart';
@@ -160,22 +161,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _updateBadge();
   }
 
-  /// One tap opens what the notification is about (the order, the deal, the chat...).
-  /// A notification with nothing to open is shown in full instead.
+  /// A tap opens that notification on its own page: the full message and one button to
+  /// what it is about. Marking unread or deleting there updates this list.
   void _open(AppNotification notif) {
-    if (!notif.isRead) {
-      NotificationService.markAsRead(notif.id);
-      _setRead(notif, true);
-    }
-    if (NotificationService.canOpen(notif.type)) {
-      NotificationService.openTarget(
-        Navigator.of(context),
-        notif.type,
-        notif.referenceId,
-      );
-    } else {
-      _details(notif);
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailScreen(
+          notification: notif,
+          onReadChanged: (n, isRead) => _setRead(n, isRead),
+          onDeleted: _delete,
+        ),
+      ),
+    );
   }
 
   /// The whole message, with open, mark as unread and delete.

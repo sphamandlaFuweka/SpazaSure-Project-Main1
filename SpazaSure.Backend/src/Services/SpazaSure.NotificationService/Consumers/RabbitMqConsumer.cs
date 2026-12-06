@@ -158,7 +158,8 @@ public class RabbitMqConsumer : BackgroundService
                     using var pushScope = _scopeFactory.CreateScope();
                     var pushDb = pushScope.ServiceProvider.GetRequiredService<NotificationDbContext>();
                     pushed = await _push.SendAsync(pushDb, evt.SupplierId, notification.Title, notification.Message,
-                        notification.Type, notification.ReferenceId, notification.Priority == "high");
+                        notification.Type, notification.ReferenceId, notification.Priority == "high",
+                        notificationId: notification.Id.ToString());
                 }
                 catch (Exception ex)
                 {

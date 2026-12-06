@@ -146,6 +146,19 @@ public class ShopNotificationsController : ControllerBase
         return Ok(new { success = true, message = "Marked as read" });
     }
 
+    /// <summary>One notification, for opening it from a phone notification.</summary>
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetOne(Guid id)
+    {
+        var userId = NotificationUser.Get(User);
+        if (userId.Length == 0) return Unauthorized();
+        var n = await _db.Notifications.AsNoTracking()
+            .Where(x => x.Id == id && x.SupplierId == userId)
+            .Select(x => new { x.Id, x.Type, x.Title, x.Message, x.Priority, x.IsRead, x.ReferenceId, x.CreatedAt })
+            .FirstOrDefaultAsync();
+        return n is null ? NotFound() : Ok(new { success = true, data = n });
+    }
+
     /// <summary>Puts a notification back to unread, to come back to it later.</summary>
     [HttpPut("{id}/unread")]
     public async Task<IActionResult> MarkAsUnread(Guid id)
