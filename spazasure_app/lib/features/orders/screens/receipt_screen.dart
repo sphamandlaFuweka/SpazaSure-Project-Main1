@@ -449,7 +449,10 @@ class ReceiptScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  order.status[0].toUpperCase() + order.status.substring(1),
+                  order.status.isEmpty
+                      ? '-'
+                      : order.status[0].toUpperCase() +
+                            order.status.substring(1),
                   style: GoogleFonts.nunito(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -673,7 +676,10 @@ class ReceiptScreen extends StatelessWidget {
       case 'refund_needed':
         return 'Being refunded';
       default:
-        return status[0].toUpperCase() + status.substring(1);
+        return status.isEmpty
+            ? '-'
+            : status[0].toUpperCase() +
+                  status.substring(1).replaceAll('_', ' ');
     }
   }
 

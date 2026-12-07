@@ -368,7 +368,9 @@ class _SupplierTierBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: '${_tier[0].toUpperCase()}${_tier.substring(1)} Supplier',
+      message: _tier.isEmpty
+          ? 'Supplier'
+          : '${_tier[0].toUpperCase()}${_tier.substring(1)} Supplier',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         decoration: BoxDecoration(
