@@ -46,6 +46,10 @@ public static class OrderPayments
             return unpaid;
         }
 
+        // Card orders take their stock once paid, under a lock so two payments can't take the same units
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+        var shortOrders = new List<(Order Order, List<OrderStock.Shortfall> Missing)>();
         foreach (var order in unpaid)
         {
             var heldStock = OrderStock.Holds(order);
@@ -56,10 +60,19 @@ public static class OrderPayments
                 order.PaidOutAt = DateTime.UtcNow;
                 order.PayoutReference = order.PaymentProviderReference;
             }
-            // Card orders take their stock once the payment is confirmed
-            await OrderStock.SyncAsync(db, order, heldStock, ct);
+            var missing = await OrderStock.SyncAsync(db, order, heldStock, ct);
+            if (missing.Count > 0) shortOrders.Add((order, missing));
         }
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+
+        // Paid, but the stock sold out before the payment came through: someone must sort it out
+        foreach (var (order, missing) in shortOrders)
+            await AdminAlerts.NotifyAdminsAsync(db, events, "order", "Paid order is short of stock",
+                $"Order {order.OrderNumber} was paid but there wasn't enough stock: "
+                + string.Join(", ", missing.Select(m => $"{m.ProductName} ({m.Missing} short)"))
+                + ". Check with the supplier; cancel it if it can't be filled (the shop is refunded).",
+                order.Id.ToString());
 
         foreach (var order in unpaid)
         {

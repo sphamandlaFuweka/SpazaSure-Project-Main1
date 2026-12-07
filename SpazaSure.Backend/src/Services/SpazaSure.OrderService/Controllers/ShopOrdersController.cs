@@ -196,6 +196,8 @@ public class ShopOrdersController(
         await using var transaction = await db.Database.BeginTransactionAsync();
         // Hold the shop's wallet until this checkout commits, so the balance can't be spent twice
         if (isWallet) await ShopWallet.LockAsync(db, shop.Id);
+        // Wallet and cash orders take stock now: hold the products and check against the latest stock
+        if (isWallet || isCashOnDelivery) await OrderStock.LockAsync(db, products);
 
         foreach (var group in grouped)
         {

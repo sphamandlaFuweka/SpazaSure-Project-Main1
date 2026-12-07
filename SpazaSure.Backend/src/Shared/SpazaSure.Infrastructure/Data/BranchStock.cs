@@ -24,11 +24,17 @@ public static class BranchStock
         Math.Max(0, product.StockQty - product.BranchStock.Sum(s => s.StockQty));
 
     /// <summary>Takes units from the location for an order; the caller saves.</summary>
-    public static void Take(Product product, Guid? branchId, int quantity)
+    /// <summary>
+    /// Takes units from the location (never below zero); the caller saves. Returns how many units
+    /// were missing, 0 when there was enough.
+    /// </summary>
+    public static int Take(Product product, Guid? branchId, int quantity)
     {
+        var row = branchId is { } id ? product.BranchStock.FirstOrDefault(s => s.SupplierBranchId == id) : null;
+        var available = row?.StockQty ?? product.StockQty;
         product.StockQty = Math.Max(0, product.StockQty - quantity);
-        if (branchId is { } id && product.BranchStock.FirstOrDefault(s => s.SupplierBranchId == id) is { } row)
-            row.StockQty = Math.Max(0, row.StockQty - quantity);
+        if (row is not null) row.StockQty = Math.Max(0, row.StockQty - quantity);
+        return Math.Max(0, quantity - available);
     }
 
     /// <summary>Puts units back at the location, e.g. when an order is cancelled; the caller saves.</summary>
