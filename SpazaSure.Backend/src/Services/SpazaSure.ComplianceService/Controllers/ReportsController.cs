@@ -39,6 +39,8 @@ public class ReportsController(SpazaSureDbContext db, IFileStorageService storag
         {
             (config["Storage:Local:UrlPrefix"] ?? "/uploads").TrimEnd('/'),
             config["Storage:S3:PublicBaseUrl"]?.TrimEnd('/'),
+            // In S3 private files are saved as "/uploads/<key>" (see S3FileStorageService)
+            "/uploads",
         };
         foreach (var root in roots)
         {

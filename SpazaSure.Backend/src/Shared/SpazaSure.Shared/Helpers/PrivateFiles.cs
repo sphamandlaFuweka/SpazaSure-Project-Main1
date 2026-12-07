@@ -19,8 +19,20 @@ public static class PrivateFiles
     private static readonly HashSet<string> FileRoots = new(StringComparer.OrdinalIgnoreCase) { "uploads", "compliance-uploads", "delivery-uploads" };
     private static readonly HashSet<string> PrivateFolders = new(StringComparer.OrdinalIgnoreCase)
     {
-        "shop-docs", "supplier-docs", "report-photos", "driver-docs", "feedback-screenshots",
+        "shop-docs", "supplier-docs", "report-photos", "driver-docs", "feedback-screenshots", "student-cards",
     };
+
+    /// <summary>Whether a storage key ("shop-docs/…") belongs in a private folder.</summary>
+    public static bool IsPrivateKey(string key) =>
+        key.TrimStart('/').Split('/', 2)[0] is { } folder && PrivateFolders.Contains(folder);
+
+    /// <summary>
+    /// Set when files live in S3: turns a private file's key into a link signed by S3 itself
+    /// (the private bucket can't be read any other way).
+    /// </summary>
+    private static Func<string, TimeSpan, string>? _presign;
+
+    public static void UseS3Presigner(Func<string, TimeSpan, string>? presign) => _presign = presign;
 
     private static byte[]? _key;
 
@@ -54,7 +66,10 @@ public static class PrivateFiles
     {
         if (string.IsNullOrEmpty(url) || !url.StartsWith('/')) return url;
         var path = url.Split('?')[0];
-        if (PrivatePath(path) is not { } canonical || _key is null) return path;
+        if (PrivatePath(path) is not { } canonical) return path;
+        // In S3 ("/uploads/shop-docs/…" is the file's key under the private bucket)
+        if (_presign is not null) return _presign(canonical.Split('/', 3)[2], LinkLifetime);
+        if (_key is null) return path;
         var expires = now.Add(LinkLifetime).ToUnixTimeSeconds();
         return $"{path}?exp={expires}&sig={Signature(canonical, expires)}";
     }

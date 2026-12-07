@@ -79,4 +79,36 @@ public class PrivateFilesTests
         resigned.Should().StartWith(IdDocument + "?exp=");
         resigned.Split('?').Should().HaveCount(2);
     }
+
+    [Fact]
+    public void StudentCards_ArePrivate()
+    {
+        PrivateFiles.IsPrivate("/uploads/student-cards/s1/card.jpg").Should().BeTrue();
+        PrivateFiles.Link("/uploads/student-cards/s1/card.jpg", Now).Should().Contain("sig=");
+        PrivateFiles.IsAllowed("/uploads/student-cards/s1/card.jpg", null, null, Now).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("shop-docs/x/id.pdf", true)]
+    [InlineData("/student-cards/x/card.jpg", true)]
+    [InlineData("profile-photos/x.jpg", false)]
+    [InlineData("group-buy-banners/x.png", false)]
+    public void StorageKeys_InPrivateFolders_AreRecognised(string key, bool isPrivate) =>
+        PrivateFiles.IsPrivateKey(key).Should().Be(isPrivate);
+
+    [Fact]
+    public void S3_WithoutASeparatePrivateBucket_RefusesToStart()
+    {
+        // ID documents must never land in the public bucket
+        var options = new SpazaSure.Shared.Storage.S3StorageOptions
+        {
+            BucketName = "spazasure-public", PublicBaseUrl = "https://files.example.com",
+            ServiceUrl = "https://example.r2.cloudflarestorage.com", AccessKey = "a", SecretKey = "b",
+        };
+        var create = () => new SpazaSure.Shared.Storage.S3FileStorageService(Microsoft.Extensions.Options.Options.Create(options));
+        create.Should().Throw<InvalidOperationException>().WithMessage("*PrivateBucketName*");
+
+        options.PrivateBucketName = "spazasure-public";
+        create.Should().Throw<InvalidOperationException>();
+    }
 }

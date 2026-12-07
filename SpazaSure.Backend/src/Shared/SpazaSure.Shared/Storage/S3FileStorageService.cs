@@ -40,6 +40,13 @@ public class S3StorageOptions
     /// and leave this false, or PutObject calls will fail outright.
     /// </summary>
     public bool UsePublicReadAcl { get; set; } = false;
+
+    /// <summary>
+    /// A bucket that is NOT public, for personal documents (IDs, permits, licences, student cards,
+    /// report photos). They are only ever handed out as links S3 signs for 30 minutes. Required:
+    /// the main bucket is public, so documents must never go there.
+    /// </summary>
+    public string PrivateBucketName { get; set; } = "";
 }
 
 /// <summary>
@@ -60,28 +67,50 @@ public class S3FileStorageService : IFileStorageService
             throw new InvalidOperationException("Storage:S3:BucketName is required when Storage:Provider is \"s3\".");
         if (string.IsNullOrWhiteSpace(_opts.PublicBaseUrl))
             throw new InvalidOperationException("Storage:S3:PublicBaseUrl is required when Storage:Provider is \"s3\".");
+        // Refuse to start rather than put ID documents in a public bucket
+        if (string.IsNullOrWhiteSpace(_opts.PrivateBucketName) ||
+            string.Equals(_opts.PrivateBucketName, _opts.BucketName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Storage:S3:PrivateBucketName must name a separate, non-public bucket for personal documents.");
 
         var config = new AmazonS3Config { ForcePathStyle = _opts.ForcePathStyle };
         if (!string.IsNullOrWhiteSpace(_opts.ServiceUrl)) config.ServiceURL = _opts.ServiceUrl;
         if (!string.IsNullOrWhiteSpace(_opts.Region)) config.AuthenticationRegion = _opts.Region;
 
         _client = new AmazonS3Client(_opts.AccessKey, _opts.SecretKey, config);
+        // Private files are shared only through links S3 signs
+        Helpers.PrivateFiles.UseS3Presigner(Presign);
     }
+
+    /// <summary>A link to a private file that S3 honours until it expires.</summary>
+    public string Presign(string key, TimeSpan lifetime) =>
+        _client.GetPreSignedURL(new GetPreSignedUrlRequest
+        {
+            BucketName = _opts.PrivateBucketName,
+            Key = key.TrimStart('/'),
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow.Add(lifetime),
+            Protocol = (_opts.ServiceUrl ?? "https://").StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                ? Protocol.HTTP : Protocol.HTTPS,
+        });
 
     public async Task<string> SaveAsync(Stream content, string key, string contentType, CancellationToken ct = default)
     {
         key = key.TrimStart('/');
+        var isPrivate = Helpers.PrivateFiles.IsPrivateKey(key);
         var request = new PutObjectRequest
         {
-            BucketName = _opts.BucketName,
+            BucketName = isPrivate ? _opts.PrivateBucketName : _opts.BucketName,
             Key = key,
             InputStream = content,
             ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
         };
-        if (_opts.UsePublicReadAcl) request.CannedACL = S3CannedACL.PublicRead;
+        if (_opts.UsePublicReadAcl && !isPrivate) request.CannedACL = S3CannedACL.PublicRead;
 
         await _client.PutObjectAsync(request, ct);
-        return $"{_opts.PublicBaseUrl.TrimEnd('/')}/{key}";
+        // Private files are saved as "/uploads/<key>", like local storage, so the API signs a
+        // fresh link each time someone allowed to see them asks (see PrivateFiles.Link)
+        return isPrivate ? $"/uploads/{key}" : $"{_opts.PublicBaseUrl.TrimEnd('/')}/{key}";
     }
 
     public async Task DeleteAsync(string urlOrKey, CancellationToken ct = default)
@@ -89,9 +118,10 @@ public class S3FileStorageService : IFileStorageService
         var prefix = _opts.PublicBaseUrl.TrimEnd('/') + "/";
         var key = urlOrKey.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             ? urlOrKey[prefix.Length..]
-            : urlOrKey.TrimStart('/');
+            : urlOrKey.Split('?')[0].TrimStart('/');
+        if (key.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase)) key = key["uploads/".Length..];
 
         if (string.IsNullOrEmpty(key)) return;
-        await _client.DeleteObjectAsync(_opts.BucketName, key, ct);
+        await _client.DeleteObjectAsync(Helpers.PrivateFiles.IsPrivateKey(key) ? _opts.PrivateBucketName : _opts.BucketName, key, ct);
     }
 }

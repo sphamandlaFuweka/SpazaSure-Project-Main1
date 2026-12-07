@@ -127,6 +127,8 @@ contentTypeProvider.Mappings[".jpeg"] = "image/jpeg";
 contentTypeProvider.Mappings[".png"] = "image/png";
 
 // ID documents and other private files need a signed link (POPIA s19).
+// In S3, building the storage now sets up the signed links for private files
+app.Services.GetRequiredService<SpazaSure.Shared.Storage.IFileStorageService>();
 SpazaSure.Shared.Helpers.PrivateFiles.UsePrivateFiles(app);
 app.UseStaticFiles(new StaticFileOptions
 {

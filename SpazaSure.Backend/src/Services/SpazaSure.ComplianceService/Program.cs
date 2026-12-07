@@ -100,6 +100,8 @@ builder.Services.AddScoped<SpazaSure.Shared.Helpers.IAdminAccessStore, SpazaSure
 var app = builder.Build();
 SpazaSure.Shared.Helpers.PrivateFiles.Configure(builder.Configuration["Jwt:Secret"]);
 // Report photos need a signed link (POPIA s19).
+// In S3, building the storage now sets up the signed links for private files
+app.Services.GetRequiredService<SpazaSure.Shared.Storage.IFileStorageService>();
 SpazaSure.Shared.Helpers.PrivateFiles.UsePrivateFiles(app);
 
 // Static file serving for local-storage report photos (Storage:Provider =

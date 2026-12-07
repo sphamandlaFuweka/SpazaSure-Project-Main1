@@ -231,6 +231,8 @@ services:
       Storage__S3__AccessKey:               ${PROD_S3_ACCESS_KEY}
       Storage__S3__SecretKey:               ${PROD_S3_SECRET_KEY}
       Storage__S3__PublicBaseUrl:           ${PROD_S3_PUBLIC_URL}
+      # Separate NON-public bucket for ID documents and other personal files (required for s3)
+      Storage__S3__PrivateBucketName:       ${PROD_S3_PRIVATE_BUCKET_NAME}
       Storage__S3__ForcePathStyle:          "true"
       Storage__S3__UsePublicReadAcl:        "false"
     depends_on:
@@ -351,6 +353,8 @@ services:
       Storage__S3__AccessKey:               ${PROD_S3_ACCESS_KEY}
       Storage__S3__SecretKey:               ${PROD_S3_SECRET_KEY}
       Storage__S3__PublicBaseUrl:           ${PROD_S3_PUBLIC_URL}
+      # Separate NON-public bucket for ID documents and other personal files (required for s3)
+      Storage__S3__PrivateBucketName:       ${PROD_S3_PRIVATE_BUCKET_NAME}
       Storage__S3__ForcePathStyle:          "true"
       Storage__S3__UsePublicReadAcl:        "false"
     depends_on:
@@ -389,6 +393,8 @@ services:
       Storage__S3__AccessKey:               ${PROD_S3_ACCESS_KEY}
       Storage__S3__SecretKey:               ${PROD_S3_SECRET_KEY}
       Storage__S3__PublicBaseUrl:           ${PROD_S3_PUBLIC_URL}
+      # Separate NON-public bucket for ID documents and other personal files (required for s3)
+      Storage__S3__PrivateBucketName:       ${PROD_S3_PRIVATE_BUCKET_NAME}
       Storage__S3__ForcePathStyle:          "true"
       Storage__S3__UsePublicReadAcl:        "false"
     depends_on:
