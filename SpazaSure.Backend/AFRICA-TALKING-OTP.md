@@ -32,7 +32,7 @@ missing.
 The same account also texts important updates to people a phone push can't reach (the app
 isn't installed, or notifications are off): order placed, dispatched or delivered, payout
 paid or failed, a document rejected, and an account verified. Chat, group-buy and other
-notifications are never texted. Each update is capped at 500 plain characters. Messages
+notifications are never texted. Each update is capped at 459 plain characters. Messages
 longer than one SMS segment may be billed as multiple segments by the provider.
 
 | Secret | Value |
@@ -48,8 +48,8 @@ that day.
 Admins can text an announcement to shop owners, customers or both. It is direct marketing
 (POPIA s69), so it only goes to shop owners who ticked news and offers when registering
 and customers who agreed to marketing. Every SMS ends with "Reply STOP to opt out." and
-is capped at 500 characters including the opt-out line. A longer message may use multiple
-SMS segments and incur additional provider charges.
+is capped at 459 characters including the opt-out line, matching SMSPortal's maximum message
+length. Messages may use multiple SMS segments and incur additional provider charges.
 
 When someone replies STOP, Africa's Talking calls SpazaSure, which turns marketing off for
 every account with that number and records it. To set this up:

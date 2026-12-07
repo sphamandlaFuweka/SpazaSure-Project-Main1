@@ -11,7 +11,8 @@ const audiences: { key: string; label: string; help: string }[] = [
 ];
 
 const DEFAULT_MESSAGE = 'Order your stock by Friday! Open the SpazaSure app to order.';
-const MAX_SMS_CHARACTERS = 500;
+const MAX_SMS_CHARACTERS = 459;
+const MAX_SMS_INPUT_CHARACTERS = 500;
 
 /**
  * Announcement SMS to shop owners and customers. Only people who agreed to marketing get it (POPIA
@@ -76,7 +77,7 @@ export default function AdminSmsPage() {
           <MessageSquareText size={22} className="text-indigo-600" /> SMS Announcements
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          Text an announcement of up to 500 characters to shop owners and customers. Only people who agreed to marketing receive it,
+          Text an announcement of up to 459 characters (including the prefix and opt-out line) to shop owners and customers. Only people who agreed to marketing receive it,
           and every SMS ends with a line telling them how to opt out. Longer messages may be charged as multiple SMS segments.
         </p>
       </div>
@@ -116,7 +117,7 @@ export default function AdminSmsPage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
-            maxLength={MAX_SMS_CHARACTERS}
+            maxLength={MAX_SMS_INPUT_CHARACTERS}
             className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300"
           />
           {preview?.text && (

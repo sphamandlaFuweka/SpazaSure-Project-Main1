@@ -87,12 +87,24 @@ public class SmsBroadcastTests
     }
 
     [Fact]
-    public void BroadcastText_IsLimitedTo500Characters_AndKeepsOptOutFooter()
+    public void BroadcastText_IsLimitedTo459Characters_AndKeepsOptOutFooter()
     {
         var text = SmsBroadcast.Compose("Order by Friday. " + new string('x', 600));
 
-        text.Length.Should().Be(500);
+        text.Length.Should().Be(SmsNotifier.MaxLength);
         text.Should().EndWith(SmsBroadcast.OptOutFooter);
+    }
+
+    [Fact]
+    public void PlayStoreAnnouncement_IsTruncatedToThePortalLimitWithoutDroppingOptOutFooter()
+    {
+        const string message = "SpazaSure: SpazaSure is now available on Google Play Store! Download the SpazaSure app and discover a smarter way to shop. Find nearby spaza shops, explore products, access bulk-buying opportunities and use product verification and reporting features to help make informed purchasing decisions. Download here: https://play.google.com/store/apps/details?id=com.spazasure.spazasure_app Join us as we build a smarter and safer community. Opt out: SpazaSure app > Profile > Notifications.";
+
+        var text = SmsBroadcast.Compose(message, canReply: false);
+
+        message.Length.Should().Be(484);
+        text.Length.Should().Be(SmsNotifier.MaxLength);
+        text.Should().EndWith(SmsBroadcast.AppOptOutFooter);
     }
 
     [Fact]
