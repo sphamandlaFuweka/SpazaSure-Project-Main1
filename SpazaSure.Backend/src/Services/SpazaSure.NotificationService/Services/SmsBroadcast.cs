@@ -48,11 +48,36 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     {
         var body = SmsNotifier.Plain(message);
         if (!body.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) body = $"{Prefix} {body}";
-        // The admin may have typed the opt-out line already; never add it twice
-        if (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) || body.Contains("Opt out", StringComparison.OrdinalIgnoreCase))
-            return body;
-        return $"{body} {(canReply ? OptOutFooter : AppOptOutFooter)}";
+
+        // Preserve an opt-out footer already typed by the admin, without adding it twice.
+        var footer = canReply ? OptOutFooter : AppOptOutFooter;
+        if (body.EndsWith(OptOutFooter, StringComparison.OrdinalIgnoreCase))
+        {
+            footer = OptOutFooter;
+            body = body[..^OptOutFooter.Length].TrimEnd();
+        }
+        else if (body.EndsWith(AppOptOutFooter, StringComparison.OrdinalIgnoreCase))
+        {
+            footer = AppOptOutFooter;
+            body = body[..^AppOptOutFooter.Length].TrimEnd();
+        }
+        else if (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) || body.Contains("Opt out", StringComparison.OrdinalIgnoreCase))
+        {
+            // Avoid adding a second opt-out instruction if the admin supplied a custom one.
+            return Limit(body);
+        }
+
+        // Keep the opt-out instruction intact when a long message needs truncating.
+        var maxBodyLength = SmsNotifier.MaxLength - footer.Length - 1;
+        if (body.Length > maxBodyLength)
+            body = body[..(maxBodyLength - 3)].TrimEnd() + "...";
+        return $"{body} {footer}";
     }
+
+    private static string Limit(string text) =>
+        text.Length <= SmsNotifier.MaxLength
+            ? text
+            : text[..(SmsNotifier.MaxLength - 3)].TrimEnd() + "...";
 
     /// <summary>Everyone in the chosen groups who agreed to marketing, one entry per phone number.</summary>
     public static async Task<List<SmsRecipient>> RecipientsAsync(SpazaSureDbContext db, IEnumerable<string> audiences, CancellationToken ct = default)

@@ -87,12 +87,12 @@ public class SmsBroadcastTests
     }
 
     [Fact]
-    public void BroadcastText_IsLimitedTo500Characters_IncludingOptOutFooter()
+    public void BroadcastText_IsLimitedTo500Characters_AndKeepsOptOutFooter()
     {
         var text = SmsBroadcast.Compose("Order by Friday. " + new string('x', 600));
 
-        text.Length.Should().BeLessThanOrEqualTo(SmsNotifier.MaxLength);
-        text.Should().EndWith("...");
+        text.Length.Should().Be(500);
+        text.Should().EndWith(SmsBroadcast.OptOutFooter);
     }
 
     [Fact]
