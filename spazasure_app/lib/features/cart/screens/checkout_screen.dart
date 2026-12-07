@@ -116,19 +116,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       cart.subtotal + _deliveryFee(cart, _deliveryOption);
 
   /// Stock problems at the branch that delivers to the shop; pickup has none to report here.
-  List<String> get _problems => _deliveryOption == 'pickup'
-      ? const []
-      : (_quotes[_deliveryOption]?.problems ?? const [])
-            // The minimum order has its own message (see _belowMinimum)
-            .where((p) => !p.startsWith('The minimum order'))
-            .toList();
+  List<String> get _problems {
+    final quote = _quotes[_deliveryOption];
+    final supplierProblems = _deliveryOption == 'pickup'
+        ? const <String>[]
+        : (quote?.problems ?? const <String>[])
+              // The minimum order has its own message (see _belowMinimum)
+              .where((p) => !p.startsWith('The minimum order'))
+              .toList();
+    return [
+      ...supplierProblems,
+      if (quote?.residenceProblem case final problem?) problem,
+    ];
+  }
 
   /// Suppliers whose part of the cart is below the minimum order (products only), with what's missing.
   List<String> _belowMinimum(CartProvider cart) {
-    final minimum = _bulk
-        ? (_bulkAccount?.minOrderAmount ??
-              cart.settings.bulkBuyerMinOrderAmount)
-        : cart.settings.minOrderAmount;
+    final minimum = _minimumOrderAmount(cart);
     if (minimum <= 0) return const [];
     final bySupplier = <String, double>{};
     final names = <String, String>{};
@@ -147,6 +151,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               'add R${(minimum - entry.value).toStringAsFixed(2)} more',
     ];
   }
+
+  double _minimumOrderAmount(CartProvider cart) => _bulk
+      ? (_bulkAccount?.minOrderAmount ?? cart.settings.bulkBuyerMinOrderAmount)
+      : cart.settings.minOrderAmount;
 
   /// The wallet can pay only when its balance covers the whole order
   bool _walletAllowed(CartProvider cart) =>
@@ -273,7 +281,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Minimum order R${cart.settings.minOrderAmount.toStringAsFixed(0)} per supplier',
+                    'Minimum order R${_minimumOrderAmount(cart).toStringAsFixed(0)} per supplier',
                     style: AppTextStyles.subtitle.copyWith(
                       color: AppColors.error,
                       fontSize: 14,
@@ -316,7 +324,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Not in stock near you',
+                        'Order requirements',
                         style: AppTextStyles.subtitle.copyWith(
                           color: AppColors.error,
                           fontSize: 14,
@@ -332,7 +340,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   const SizedBox(height: 6),
                   Text(
-                    'Remove those items or lower the quantity in your cart.',
+                    'Resolve the issue above before placing your order.',
                     style: AppTextStyles.caption,
                   ),
                 ],

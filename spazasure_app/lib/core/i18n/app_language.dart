@@ -111,7 +111,7 @@ const _strings = <String, Map<String, String>>{
     'home.rewards': 'My rewards',
     'home.rewardsSub': 'Earn 5 points per scan and redeem R20 vouchers',
     'home.bulk': 'Bulk buying',
-    'home.bulkSub': 'Buy in bulk from suppliers, from R1,000 · Bulk Buyer plan',
+    'home.bulkSub': 'Buy in bulk from suppliers · Bulk Buyer plan',
     'home.report': 'Report a concern',
     'home.reportSub': 'Flag fake, expired, or unsafe goods',
     'home.learn': 'Learn before you buy',

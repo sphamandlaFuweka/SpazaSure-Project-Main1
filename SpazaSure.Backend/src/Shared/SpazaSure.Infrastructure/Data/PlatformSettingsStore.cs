@@ -62,8 +62,8 @@ public sealed record PlatformRules
     public decimal BulkBuyerMarkupPercent { get; init; } = 10m;
     /// <summary>Smallest order a Bulk Buyer shopper may place with one supplier (R, products only, delivery not counted).</summary>
     public decimal BulkBuyerMinOrderAmount { get; init; } = 1000m;
-    /// <summary>Smallest order a student may place with one supplier; lower, since their orders share a residence delivery run.</summary>
-    public decimal StudentMinOrderAmount { get; init; } = 150m;
+    /// <summary>Smallest order a student may place with one supplier; their orders share a residence delivery run.</summary>
+    public decimal StudentMinOrderAmount { get; init; } = 500m;
     /// <summary>SpazaSure's bank account that shops deposit into to top up their wallet.</summary>
     public string DepositBankName { get; init; } = "Capitec Business";
     public string DepositAccountHolder { get; init; } = "GEOTX PTY LTD";

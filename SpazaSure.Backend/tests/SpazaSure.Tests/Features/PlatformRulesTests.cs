@@ -34,6 +34,8 @@ public class PlatformRulesTests
         rules.MaintenanceMode.Should().BeFalse();
         rules.RequireSupplierApproval.Should().BeTrue();
         rules.AutoApproveVerifiedSupplierProducts.Should().BeFalse();
+        rules.BulkBuyerMinOrderAmount.Should().Be(1000m);
+        rules.StudentMinOrderAmount.Should().Be(500m);
     }
 
     [Fact]

@@ -2674,7 +2674,7 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cutoff_hour");
 
-                    b.Property<int>("DeliveryDay")
+                    b.Property<int?>("DeliveryDay")
                         .HasColumnType("integer")
                         .HasColumnName("delivery_day");
 
@@ -3928,6 +3928,71 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasDatabaseName("ix_spaza_shops_user_id");
 
                     b.ToTable("spaza_shops", (string)null);
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentDeliveryDayRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("PreferredDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("preferred_day");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("ResidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("residence_id");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StudentProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_profile_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_student_delivery_day_requests");
+
+                    b.HasIndex("ReviewedByUserId")
+                        .HasDatabaseName("ix_student_delivery_day_requests_reviewed_by_user_id");
+
+                    b.HasIndex("StudentProfileId", "RequestedAt")
+                        .HasDatabaseName("ix_student_delivery_day_requests_student_profile_id_requested_");
+
+                    b.HasIndex("ResidenceId", "Status", "RequestedAt")
+                        .HasDatabaseName("ix_student_delivery_day_requests_residence_id_status_requested");
+
+                    b.ToTable("student_delivery_day_requests", (string)null);
                 });
 
             modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentProfile", b =>
@@ -5469,6 +5534,33 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasConstraintName("fk_spaza_shops_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentDeliveryDayRequest", b =>
+                {
+                    b.HasOne("SpazaSure.Infrastructure.Entities.Residence", "Residence")
+                        .WithMany()
+                        .HasForeignKey("ResidenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_delivery_day_requests_residences_residence_id");
+
+                    b.HasOne("SpazaSure.Infrastructure.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_student_delivery_day_requests_users_reviewed_by_user_id");
+
+                    b.HasOne("SpazaSure.Infrastructure.Entities.StudentProfile", "StudentProfile")
+                        .WithMany()
+                        .HasForeignKey("StudentProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_delivery_day_requests_student_profiles_student_prof");
+
+                    b.Navigation("Residence");
+
+                    b.Navigation("StudentProfile");
                 });
 
             modelBuilder.Entity("SpazaSure.Infrastructure.Entities.StudentProfile", b =>

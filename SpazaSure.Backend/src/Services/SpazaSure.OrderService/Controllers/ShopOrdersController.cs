@@ -84,6 +84,10 @@ public class ShopOrdersController(
         var rules = await PlatformSettingsStore.LoadAsync(db);
         var markup = BulkBuying.Markup(shop, rules);
         var minimum = BulkBuying.MinOrderAmount(shop, rules);
+        var residence = shop.ResidenceId is { } residenceId
+            ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId) : null;
+        var residenceDate = residence is null ? null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
+        var residenceScheduleProblem = residence is not null && residenceDate is null;
 
         var suppliers = Plan(shop, products, lines, rules).Select(entry =>
         {
@@ -105,14 +109,10 @@ public class ShopOrdersController(
                 DistanceKm = choice.DistanceKm is { } km ? Math.Round(km, 1) : (double?)null,
                 Subtotal = subtotal,
                 DeliveryFee = choice.From is null ? (decimal?)null : DeliveryFees.For(rules, req.DeliveryType, choice.DistanceKm),
-                // Shipping problems first, then the minimum order per supplier
                 Problem = choice.Problem ?? MinimumOrder.Problem(minimum, supplier.CompanyName, subtotal),
             };
         }).ToList();
 
-        var residence = shop.ResidenceId is { } residenceId
-            ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId) : null;
-        var residenceDate = residence is null ? (DateOnly?)null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
         return Ok(ApiResponse<object>.Ok(new
         {
             // A student's order: which residence delivery run it joins
@@ -120,12 +120,16 @@ public class ShopOrdersController(
             {
                 Residence = residence.Name,
                 Date = residenceDate,
-                OrderBy = StudentResidences.CutoffText(residence, residenceDate!.Value),
+                OrderBy = residenceDate is { } date ? StudentResidences.CutoffText(residence, date) : null,
+                Problem = residenceScheduleProblem
+                    ? "This residence has no scheduled delivery day yet. Request one from the student page."
+                    : null,
             },
             Suppliers = suppliers,
             UnavailableProductIds = missing,
             DeliveryFeeTotal = suppliers.Sum(s => s.DeliveryFee ?? 0m),
-            CanCheckout = missing.Count == 0 && suppliers.All(s => s.Problem is null),
+            CanCheckout = missing.Count == 0 && suppliers.All(s => s.Problem is null)
+                && !residenceScheduleProblem,
         }));
     }
 
@@ -189,7 +193,10 @@ public class ShopOrdersController(
         // Students' orders join their residence's next delivery run
         var residence = shop.ResidenceId is { } residenceId
             ? await db.Residences.AsNoTracking().FirstOrDefaultAsync(r => r.Id == residenceId) : null;
-        DateOnly? residenceDate = residence is null ? null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
+        var residenceDate = residence is null ? null : StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow);
+        if (residence is not null && residenceDate is null)
+            return BadRequest(ApiResponse.Fail(
+                "This residence has no scheduled delivery day yet. Request one from the student page."));
         var createdOrders = new List<Order>();
         var newCodes = new HashSet<string>();
         var checkoutId = Guid.NewGuid();

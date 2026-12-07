@@ -18,18 +18,21 @@ public static class StudentResidences
     /// The delivery day an order placed now is on: the residence's next delivery day whose cut-off
     /// (CutoffHour, SA time, the day before) hasn't passed.
     /// </summary>
-    public static DateOnly NextDeliveryDate(Residence residence, DateTime utcNow)
+    public static DateOnly? NextDeliveryDate(Residence residence, DateTime utcNow)
     {
+        if (residence.DeliveryDay is not { } deliveryDay || deliveryDay is < 0 or > 6)
+            return null;
+
         var now = SaNow(utcNow);
         var date = DateOnly.FromDateTime(now);
         for (var i = 0; i < 15; i++)
         {
             var candidate = date.AddDays(i);
-            if ((int)candidate.DayOfWeek != residence.DeliveryDay) continue;
+            if ((int)candidate.DayOfWeek != deliveryDay) continue;
             var cutoff = candidate.AddDays(-1).ToDateTime(new TimeOnly(Math.Clamp(residence.CutoffHour, 0, 23), 0));
             if (now < cutoff) return candidate;
         }
-        return date.AddDays(7);
+        return null;
     }
 
     /// <summary>The cut-off for a delivery date, e.g. "Thursday 18:00".</summary>

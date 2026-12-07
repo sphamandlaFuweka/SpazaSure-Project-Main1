@@ -681,16 +681,16 @@ export interface Residence {
   latitude: number;
   longitude: number;
   isActive: boolean;
-  deliveryDay: number;
-  deliveryDayName: string;
+  deliveryDay: number | null;
+  deliveryDayName: string | null;
   cutoffHour: number;
-  nextDeliveryDate: string;
-  orderBy: string;
+  nextDeliveryDate: string | null;
+  orderBy: string | null;
 }
 
 export interface ResidenceInput {
   name?: string; campus?: string; address?: string; city?: string | null; province?: string;
-  latitude?: number; longitude?: number; deliveryDay?: number; cutoffHour?: number; isActive?: boolean;
+  latitude?: number; longitude?: number; deliveryDay?: number | null; clearDeliveryDay?: boolean; cutoffHour?: number; isActive?: boolean;
 }
 
 export interface AdminStudent {
@@ -710,6 +710,22 @@ export interface AdminStudent {
   checkDetails: { findings?: { label: string; status: string; detail: string }[] } | null;
   reviewNote: string | null;
   updatedAt: string | null;
+}
+
+export interface AdminDeliveryDayRequest {
+  id: string;
+  residenceId: string;
+  residence: string;
+  campus: string;
+  preferredDay: number;
+  preferredDayName: string;
+  status: 'pending' | 'approved' | 'declined' | 'cancelled';
+  requestedAt: string;
+  reviewNote: string | null;
+  student: string;
+  phone: string | null;
+  email: string | null;
+  room: string | null;
 }
 
 export interface ResidenceRunOrder {
@@ -743,6 +759,10 @@ export const adminStudentsApi = {
   createResidence: (body: ResidenceInput) => api.post('/admin/residences', body).then((r) => r.data as { message?: string }),
   updateResidence: (id: string, body: ResidenceInput) => api.put(`/admin/residences/${id}`, body).then((r) => r.data as { message?: string }),
   students: (status: string) => api.get('/admin/students', { params: { status } }).then((r) => unwrap<AdminStudent[]>(r)),
+  deliveryDayRequests: (status: string) =>
+    api.get('/admin/residences/delivery-day-requests', { params: { status } }).then((r) => unwrap<AdminDeliveryDayRequest[]>(r)),
+  decideDeliveryDayRequest: (id: string, approve: boolean, note: string) =>
+    api.post(`/admin/residences/delivery-day-requests/${id}/decision`, { approve, note }).then((r) => r.data as { message?: string }),
   decide: (id: string, approve: boolean, note: string) =>
     api.post(`/admin/students/${id}/decision`, { approve, note }).then((r) => r.data as { message?: string }),
   runs: () => api.get('/admin/deliveries/residences').then((r) => unwrap<ResidenceRun[]>(r)),

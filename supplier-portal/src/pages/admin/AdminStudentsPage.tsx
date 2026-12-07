@@ -5,11 +5,11 @@ import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import {
   adminStudentsApi, adminDriversApi, apiErrorMessage,
-  type AdminStudent, type Residence, type ResidenceInput, type ResidenceRun, type Driver,
+  type AdminDeliveryDayRequest, type AdminStudent, type Residence, type ResidenceInput, type ResidenceRun, type Driver,
 } from '../../services/api';
 import AddressAutocomplete from '../../components/ui/AddressAutocomplete';
 
-type Tab = 'runs' | 'students' | 'residences';
+type Tab = 'runs' | 'students' | 'residences' | 'day-requests';
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Students, the residences they live in, and the delivery runs that serve each residence. */
@@ -19,6 +19,7 @@ export default function AdminStudentsPage() {
     { key: 'runs', label: 'Delivery runs', Icon: Truck },
     { key: 'students', label: 'Students', Icon: GraduationCap },
     { key: 'residences', label: 'Residences', Icon: Building2 },
+    { key: 'day-requests', label: 'Day requests', Icon: Bell },
   ];
   return (
     <div className="max-w-5xl mx-auto space-y-5">
@@ -45,6 +46,77 @@ export default function AdminStudentsPage() {
       {tab === 'runs' && <RunsTab />}
       {tab === 'students' && <StudentsTab />}
       {tab === 'residences' && <ResidencesTab />}
+      {tab === 'day-requests' && <DeliveryDayRequestsTab />}
+    </div>
+  );
+}
+
+function DeliveryDayRequestsTab() {
+  const [status, setStatus] = useState('pending');
+  const [requests, setRequests] = useState<AdminDeliveryDayRequest[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = () => adminStudentsApi.deliveryDayRequests(status)
+    .then(setRequests)
+    .catch((e) => toast.error(apiErrorMessage(e, 'Could not load delivery day requests')));
+  useEffect(() => { load(); }, [status]);
+
+  const decide = async (request: AdminDeliveryDayRequest, approve: boolean) => {
+    const note = approve ? '' : window.prompt('Why is this request being declined?');
+    if (note === null) return;
+    if (!approve && note.trim().length < 5) {
+      toast.error('Please provide a short reason.');
+      return;
+    }
+    setBusy(request.id);
+    try {
+      const result = await adminStudentsApi.decideDeliveryDayRequest(request.id, approve, note);
+      toast.success(result.message ?? 'Saved');
+      await load();
+    } catch (e) {
+      toast.error(apiErrorMessage(e, 'Could not review this request'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-500">Approving a request schedules that residence's weekly delivery day.</p>
+        <select className="input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="pending">Awaiting review</option>
+          <option value="all">All requests</option>
+          <option value="approved">Approved</option>
+          <option value="declined">Declined</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      {requests === null && <Loader2 className="animate-spin text-gray-400" />}
+      {requests?.length === 0 && <p className="text-sm text-gray-500">No delivery day requests to show.</p>}
+      {requests?.map((request) => (
+        <div key={request.id} className="bg-white border border-gray-200 rounded-2xl p-4 flex flex-wrap items-start gap-3">
+          <div className="flex-1 min-w-[240px]">
+            <p className="font-bold text-gray-900">{request.residence} · {request.preferredDayName}</p>
+            <p className="text-sm text-gray-700">{request.student || 'Student'}{request.room && ` · ${request.room}`}</p>
+            <p className="text-xs text-gray-500">{request.campus} · {request.phone ?? 'No phone'}{request.email && ` · ${request.email}`}</p>
+            <p className="text-xs text-gray-400 mt-1">Requested {format(parseISO(request.requestedAt), 'd MMM yyyy, HH:mm')} · {request.status}</p>
+            {request.reviewNote && <p className="text-xs text-gray-500 mt-1">{request.reviewNote}</p>}
+          </div>
+          {request.status === 'pending' && (
+            <div className="flex gap-2">
+              <button disabled={busy === request.id} onClick={() => decide(request, true)}
+                className="text-xs font-bold bg-emerald-600 text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1">
+                {busy === request.id ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Schedule day
+              </button>
+              <button disabled={busy === request.id} onClick={() => decide(request, false)}
+                className="text-xs font-bold border border-red-200 text-red-600 px-3 py-1.5 rounded-lg inline-flex items-center gap-1">
+                <XCircle size={13} /> Decline
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -241,7 +313,7 @@ function StudentsTab() {
 
 // ── Residences ────────────────────────────────────────────────────────────
 
-const emptyForm = { name: '', campus: '', address: '', city: '', province: '', latitude: undefined as number | undefined, longitude: undefined as number | undefined, deliveryDay: 5, cutoffHour: 18 };
+const emptyForm = { name: '', campus: '', address: '', city: '', province: '', latitude: undefined as number | undefined, longitude: undefined as number | undefined, deliveryDay: undefined as number | undefined, cutoffHour: 18 };
 
 function ResidencesTab() {
   const [list, setList] = useState<{ residence: Residence; students: number }[] | null>(null);
@@ -254,12 +326,16 @@ function ResidencesTab() {
 
   const startEdit = (r: Residence) => {
     setEditing(r.id);
-    setForm({ name: r.name, campus: r.campus, address: r.address, city: r.city ?? '', province: r.province, latitude: r.latitude, longitude: r.longitude, deliveryDay: r.deliveryDay, cutoffHour: r.cutoffHour });
+    setForm({ name: r.name, campus: r.campus, address: r.address, city: r.city ?? '', province: r.province, latitude: r.latitude, longitude: r.longitude, deliveryDay: r.deliveryDay ?? undefined, cutoffHour: r.cutoffHour });
   };
 
   const save = async () => {
     setSaving(true);
-    const body: ResidenceInput = { ...form, city: form.city || null };
+    const body: ResidenceInput = {
+      ...form,
+      city: form.city || null,
+      clearDeliveryDay: editing !== null && form.deliveryDay === undefined,
+    };
     try {
       const res = editing ? await adminStudentsApi.updateResidence(editing, body) : await adminStudentsApi.createResidence(body);
       toast.success(res.message ?? 'Saved');
@@ -311,14 +387,19 @@ function ResidencesTab() {
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="label">Delivery day</label>
-            <select className="input" value={form.deliveryDay} onChange={(e) => setForm({ ...form, deliveryDay: Number(e.target.value) })}>
+            <select className="input" value={form.deliveryDay ?? ''} onChange={(e) => setForm({ ...form, deliveryDay: e.target.value === '' ? undefined : Number(e.target.value) })}>
+              <option value="">No delivery day scheduled</option>
               {days.map((d, i) => <option key={d} value={i}>{d}</option>)}
             </select>
           </div>
           <div>
             <label className="label">Order cut-off (the day before, hour)</label>
             <input className="input" type="number" min={0} max={23} value={form.cutoffHour} onChange={(e) => setForm({ ...form, cutoffHour: Number(e.target.value) })} />
-            <p className="text-xs text-gray-400 mt-1">Orders before {days[(form.deliveryDay + 6) % 7]} {String(form.cutoffHour).padStart(2, '0')}:00 go on that {days[form.deliveryDay]}'s run.</p>
+            <p className="text-xs text-gray-400 mt-1">
+              {form.deliveryDay === undefined
+                ? 'Students can request a delivery day while none is scheduled.'
+                : `Orders before ${days[(form.deliveryDay + 6) % 7]} ${String(form.cutoffHour).padStart(2, '0')}:00 go on that ${days[form.deliveryDay]}'s run.`}
+            </p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -337,7 +418,11 @@ function ResidencesTab() {
             <p className="font-bold text-gray-900">{r.name}</p>
             <p className="text-xs text-gray-500">{r.campus}</p>
             <p className="text-xs text-gray-500 mt-1">{r.address}</p>
-            <p className="text-sm mt-2">Delivers <strong>{r.deliveryDayName}s</strong> · next {format(parseISO(r.nextDeliveryDate), 'd MMM')} (order by {r.orderBy})</p>
+            <p className="text-sm mt-2">
+              {r.nextDeliveryDate && r.deliveryDayName
+                ? <>Delivers <strong>{r.deliveryDayName}s</strong> · next {format(parseISO(r.nextDeliveryDate), 'd MMM')} (order by {r.orderBy})</>
+                : 'No delivery day scheduled'}
+            </p>
             <p className="text-xs text-gray-500 mt-1">{students} verified students</p>
             <div className="flex gap-3 mt-2 text-xs font-semibold">
               <button onClick={() => startEdit(r)} className="text-indigo-700">Edit</button>

@@ -58,6 +58,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
     public DbSet<Residence> Residences => Set<Residence>();
     public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
+    public DbSet<StudentDeliveryDayRequest> StudentDeliveryDayRequests => Set<StudentDeliveryDayRequest>();
     public DbSet<CustomerSubscription> CustomerSubscriptions => Set<CustomerSubscription>();
     public DbSet<BillingProfile> BillingProfiles => Set<BillingProfile>();
     public DbSet<SavedCard> SavedCards => Set<SavedCard>();
@@ -269,6 +270,21 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
             e.HasOne(s => s.Residence).WithMany().HasForeignKey(s => s.ResidenceId).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(s => s.UserId).IsUnique();
             e.HasIndex(s => s.ResidenceId);
+        });
+
+        model.Entity<StudentDeliveryDayRequest>(e =>
+        {
+            e.ToTable("student_delivery_day_requests");
+            e.Property(r => r.Status).HasMaxLength(20);
+            e.Property(r => r.ReviewNote).HasMaxLength(500);
+            e.HasOne(r => r.StudentProfile).WithMany().HasForeignKey(r => r.StudentProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Residence).WithMany().HasForeignKey(r => r.ResidenceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(r => r.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(r => new { r.ResidenceId, r.Status, r.RequestedAt });
+            e.HasIndex(r => new { r.StudentProfileId, r.RequestedAt });
         });
 
         model.Entity<CustomerSubscription>(e =>

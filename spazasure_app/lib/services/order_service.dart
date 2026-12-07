@@ -30,12 +30,14 @@ class CheckoutQuote {
 
   /// A verified student's order: e.g. "Res A on Friday 5 Dec (order by Thursday 18:00)".
   final String? residenceDelivery;
+  final String? residenceProblem;
 
   const CheckoutQuote({
     required this.deliveryFeeTotal,
     required this.canCheckout,
     required this.suppliers,
     this.residenceDelivery,
+    this.residenceProblem,
   });
 
   static const _months = [
@@ -72,8 +74,12 @@ class CheckoutQuote {
     return '${json['residence']}$when${by == null ? '' : ' (order by $by)'}';
   }
 
+  static String? _residenceProblem(Object? json) =>
+      json is Map ? json['problem']?.toString() : null;
+
   factory CheckoutQuote.fromJson(Map<String, dynamic> json) => CheckoutQuote(
     residenceDelivery: _residence(json['residenceDelivery']),
+    residenceProblem: _residenceProblem(json['residenceDelivery']),
     deliveryFeeTotal: (json['deliveryFeeTotal'] as num?)?.toDouble() ?? 0,
     canCheckout: json['canCheckout'] != false,
     suppliers: (json['suppliers'] as List<dynamic>? ?? const [])

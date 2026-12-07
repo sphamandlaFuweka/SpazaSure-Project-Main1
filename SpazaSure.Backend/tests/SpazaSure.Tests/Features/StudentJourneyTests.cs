@@ -114,7 +114,7 @@ public class StudentJourneyTests
         account.ResidenceId.Should().Be(residence.Id);
         account.Address.Should().Be("Block C 12, Res A, 1 University Rd, Auckland Park");
 
-        // 3. Checkout: the student minimum (R150) and the residence run
+        // 3. Checkout: the student minimum (R500) and the residence run
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Paystack:SecretKey"] = "sk_test_x", ["Paystack:CallbackUrls:ShopCheckout"] = "https://app.test/checkout",
@@ -122,13 +122,26 @@ public class StudentJourneyTests
         ShopOrdersController Checkout() => new(db, new OrderPaystackPaymentService(new HttpClient(new FakePaystack()), config), Events,
             new PaystackSplitPaymentService(new HttpClient(new FakePaystack()), config)) { ControllerContext = As(student.Id, "customer") };
 
-        var one = Data(await Checkout().Quote(new QuoteOrderRequest([new PlaceOrderItemRequest(product.Id, 1, 0m)], "standard")));
-        one.GetProperty("data").GetProperty("canCheckout").GetBoolean().Should().BeFalse("R115.50 is under the R150 student minimum");
-        var two = Data(await Checkout().Quote(new QuoteOrderRequest([new PlaceOrderItemRequest(product.Id, 2, 0m)], "standard")));
+        residence.DeliveryDay = null;
+        db.SaveChanges();
+        var unscheduled = Data(await Checkout().Quote(
+            new QuoteOrderRequest([new PlaceOrderItemRequest(product.Id, 5, 0m)], "standard")));
+        unscheduled.GetProperty("data").GetProperty("canCheckout").GetBoolean().Should().BeFalse();
+        unscheduled.GetProperty("data").GetProperty("residenceDelivery").GetProperty("problem").GetString()
+            .Should().Contain("no scheduled delivery day");
+        (await Checkout().PlaceOrder(new PlaceOrderRequest(
+            "standard", "paystack", null, [new PlaceOrderItemRequest(product.Id, 5, 0m)])))
+            .Should().BeOfType<BadRequestObjectResult>();
+        residence.DeliveryDay = (int)DayOfWeek.Friday;
+        db.SaveChanges();
+
+        var one = Data(await Checkout().Quote(new QuoteOrderRequest([new PlaceOrderItemRequest(product.Id, 4, 0m)], "standard")));
+        one.GetProperty("data").GetProperty("canCheckout").GetBoolean().Should().BeFalse("R462.00 is under the R500 student minimum");
+        var two = Data(await Checkout().Quote(new QuoteOrderRequest([new PlaceOrderItemRequest(product.Id, 5, 0m)], "standard")));
         two.GetProperty("data").GetProperty("canCheckout").GetBoolean().Should().BeTrue();
         two.GetProperty("data").GetProperty("residenceDelivery").GetProperty("residence").GetString().Should().Be("Res A");
 
-        var placed = await Checkout().PlaceOrder(new PlaceOrderRequest("standard", "paystack", null, [new PlaceOrderItemRequest(product.Id, 2, 0m)]));
+        var placed = await Checkout().PlaceOrder(new PlaceOrderRequest("standard", "paystack", null, [new PlaceOrderItemRequest(product.Id, 5, 0m)]));
         placed.Should().BeOfType<OkObjectResult>(Data(placed).ToString());
         var order = await db.Orders.SingleAsync();
         order.ResidenceId.Should().Be(residence.Id);

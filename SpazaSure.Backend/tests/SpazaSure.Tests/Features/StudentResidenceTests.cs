@@ -33,6 +33,15 @@ public class StudentResidenceTests
     public void CutoffIsTheDayBefore() =>
         StudentResidences.CutoffText(Res(), new DateOnly(2026, 12, 4)).Should().Be("Thursday 18:00");
 
+    [Fact]
+    public void UnscheduledResidence_HasNoNextDeliveryDate()
+    {
+        var residence = Res();
+        residence.DeliveryDay = null;
+
+        StudentResidences.NextDeliveryDate(residence, DateTime.UtcNow).Should().BeNull();
+    }
+
     private static (SpazaSureDbContext Db, User User, Residence Residence, StudentProfile Student) Setup(string status = "approved")
     {
         var db = DbContextHelper.CreateInMemoryDb();
@@ -84,10 +93,10 @@ public class StudentResidenceTests
     [Fact]
     public void Students_HaveTheirOwnMinimumOrder()
     {
-        var rules = new PlatformRules { MinOrderAmount = 500m, BulkBuyerMinOrderAmount = 1000m, StudentMinOrderAmount = 150m };
+        var rules = new PlatformRules { MinOrderAmount = 500m, BulkBuyerMinOrderAmount = 1000m, StudentMinOrderAmount = 500m };
         BulkBuying.MinOrderAmount(new SpazaShop { AccountType = ShopAccountTypes.Shop }, rules).Should().Be(500m);
         BulkBuying.MinOrderAmount(new SpazaShop { AccountType = ShopAccountTypes.BulkBuyer }, rules).Should().Be(1000m);
-        BulkBuying.MinOrderAmount(new SpazaShop { AccountType = ShopAccountTypes.BulkBuyer, ResidenceId = Guid.NewGuid() }, rules).Should().Be(150m);
+        BulkBuying.MinOrderAmount(new SpazaShop { AccountType = ShopAccountTypes.BulkBuyer, ResidenceId = Guid.NewGuid() }, rules).Should().Be(500m);
     }
 
     // ── The student card ───────────────────────────────────────────────────

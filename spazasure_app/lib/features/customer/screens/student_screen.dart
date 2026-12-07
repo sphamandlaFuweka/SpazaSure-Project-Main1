@@ -22,6 +22,7 @@ class _StudentScreenState extends State<StudentScreen> {
   String? _error;
   bool _saving = false;
   bool _uploading = false;
+  bool _requestingDay = false;
   bool _editing = false;
 
   String? _campus;
@@ -169,6 +170,8 @@ class _StudentScreenState extends State<StudentScreen> {
         children: [
           _hero(),
           const SizedBox(height: 16),
+          _howItWorks(),
+          const SizedBox(height: 16),
           if (_overview == null && _error == null)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -245,7 +248,7 @@ class _StudentScreenState extends State<StudentScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Groceries, toiletries and snacks delivered to your res. Order with your friends and it all arrives together.',
+                'Choose your campus and res, verify with your student card, then shop groceries and essentials for your residence delivery.',
                 style: AppTextStyles.body.copyWith(
                   color: Colors.white.withValues(alpha: 0.85),
                 ),
@@ -260,28 +263,34 @@ class _StudentScreenState extends State<StudentScreen> {
   );
 
   Widget _perks() {
-    final min = _overview?.minOrderAmount ?? 150;
+    final min = _overview?.minOrderAmount ?? 500;
     final day = _student?.residence?.deliveryDayName;
     final perks = [
       (
         Icons.home_work_rounded,
         'Delivered to your res',
         'No street address needed: the driver comes to your residence.',
+        false,
       ),
       (
         Icons.savings_rounded,
-        'Order from R${min.toStringAsFixed(0)}',
-        'A much lower minimum than other bulk orders, just for students. Ordering uses the monthly Bulk Buyer plan.',
+        'R${min.toStringAsFixed(0)} minimum per supplier',
+        'Add at least R${min.toStringAsFixed(0)} of products from each supplier. Delivery is extra. Browse products and add them to your cart; ordering requires the monthly Bulk Buyer plan.',
+        true,
       ),
       (
         Icons.event_available_rounded,
-        day == null ? 'A set delivery day' : 'Every $day',
-        'Everyone in your res gets their order on the same day, so delivery stays cheap.',
+        day == null ? 'Delivery day' : 'Every $day',
+        day == null
+            ? 'See your scheduled day after verification, or request one if your residence has no schedule.'
+            : 'Everyone in your res gets their order on the same day, so delivery stays cheap.',
+        false,
       ),
       (
         Icons.groups_rounded,
         'Res deals',
         'Group up with your res for bigger discounts, from a single item. No plan needed.',
+        false,
       ),
     ];
     return Column(
@@ -289,6 +298,7 @@ class _StudentScreenState extends State<StudentScreen> {
           .map(
             (p) => Card(
               child: ListTile(
+                onTap: p.$4 ? _openStudentShop : null,
                 leading: CircleAvatar(
                   backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                   child: Icon(p.$1, color: AppColors.primary),
@@ -299,6 +309,71 @@ class _StudentScreenState extends State<StudentScreen> {
             ),
           )
           .toList(),
+    );
+  }
+
+  Widget _howItWorks() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('How student ordering works', style: AppTextStyles.subtitle),
+          const SizedBox(height: 10),
+          for (final (index, text) in [
+            'Choose your campus and residence, and enter your student number.',
+            'Upload a clear photo of your student card. After verification and joining the Bulk Buyer plan, you can shop.',
+            'Browse products, add what you need to your cart, and meet the R${(_overview?.minOrderAmount ?? 500).toStringAsFixed(0)} product minimum for each supplier.',
+            'Your order joins your residence delivery run. Check the delivery date and order cut-off before checkout.',
+          ].indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    child: Text(
+                      '${index + 1}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(text, style: AppTextStyles.bodySmall)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _openStudentShop() async {
+    final student = _student;
+    if (student?.approved != true) {
+      setState(() => _editing = true);
+      _toast(
+        'Set up your campus and residence, then upload your student card to shop.',
+      );
+      return;
+    }
+    final residence = student!.residence;
+    if (residence == null) {
+      setState(() => _editing = true);
+      _toast('Choose your residence before shopping.');
+      return;
+    }
+    if (residence.deliveryDayName == null) {
+      await _requestDeliveryDay(student);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const BulkShopScreen()),
     );
   }
 
@@ -329,6 +404,13 @@ class _StudentScreenState extends State<StudentScreen> {
                 'Choose your residence so we know where to deliver.',
                 style: AppTextStyles.body,
               )
+            else if (r.deliveryDayName == null)
+              Text(
+                s.deliveryDayRequest?.status == 'pending'
+                    ? 'Your request for ${s.deliveryDayRequest!.preferredDayName} is awaiting review.'
+                    : 'No delivery day is scheduled for ${r.name} yet.',
+                style: AppTextStyles.body,
+              )
             else ...[
               Text(
                 'Next delivery to ${r.name}',
@@ -338,28 +420,38 @@ class _StudentScreenState extends State<StudentScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                r.nextDeliveryText,
+                r.nextDeliveryText!,
                 style: AppTextStyles.h1.copyWith(fontSize: 26),
               ),
               const SizedBox(height: 4),
               Text(
-                'Order by ${r.orderBy}${s.room != null ? ' · ${s.room}' : ''}',
+                'Order by ${r.orderBy ?? 'the cut-off shown at checkout'}${s.room != null ? ' · ${s.room}' : ''}',
                 style: AppTextStyles.body,
               ),
             ],
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const BulkShopScreen()),
+                if (r != null && r.deliveryDayName != null)
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _openStudentShop,
+                      icon: const Icon(Icons.shopping_bag_rounded),
+                      label: const Text('Browse products'),
                     ),
-                    icon: const Icon(Icons.shopping_bag_rounded),
-                    label: const Text('Shop now'),
+                  )
+                else if (r != null && s.deliveryDayRequest?.status != 'pending')
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _requestingDay
+                          ? null
+                          : () => _requestDeliveryDay(s),
+                      icon: const Icon(Icons.event_available_rounded),
+                      label: Text(
+                        _requestingDay ? 'Sending request…' : 'Request a day',
+                      ),
+                    ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => setState(() => _editing = true),
@@ -384,6 +476,43 @@ class _StudentScreenState extends State<StudentScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _requestDeliveryDay(StudentInfo student) async {
+    const days = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+    final preferredDay = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Request a delivery day'),
+        children: [
+          for (var i = 0; i < days.length; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, i),
+              child: Text(days[i]),
+            ),
+        ],
+      ),
+    );
+    if (preferredDay == null) return;
+    setState(() => _requestingDay = true);
+    try {
+      final response = await StudentService.requestDeliveryDay(preferredDay);
+      if (!mounted) return;
+      _toast(response['message']?.toString() ?? 'Request sent for review.');
+      await _load();
+    } catch (error) {
+      if (mounted) _toast(error.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _requestingDay = false);
+    }
   }
 
   Widget _step(
@@ -477,7 +606,7 @@ class _StudentScreenState extends State<StudentScreen> {
                 (r) => DropdownMenuItem(
                   value: r.id,
                   child: Text(
-                    '${r.name} · delivers ${r.deliveryDayName}s',
+                    '${r.name} · ${r.deliveryDayName == null ? 'delivery day not set' : 'delivers ${r.deliveryDayName}s'}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -556,8 +685,31 @@ class _StudentScreenState extends State<StudentScreen> {
       );
     }
     if (s.approved) {
+      final request = s.deliveryDayRequest;
+      if (request?.status == 'pending') {
+        return Text(
+          'Your request for ${request!.preferredDayName} is awaiting review.',
+          style: AppTextStyles.body,
+        );
+      }
+      if (request?.status == 'declined') {
+        return Text(
+          request!.reviewNote ??
+              'Your delivery day request was declined. You can request another day.',
+          style: AppTextStyles.body.copyWith(color: AppColors.error),
+        );
+      }
+      if (request?.status == 'cancelled' &&
+          s.residence?.deliveryDayName == null) {
+        return Text(
+          'Your previous delivery day request was closed. You can submit another request.',
+          style: AppTextStyles.body,
+        );
+      }
       return Text(
-        "You're verified. Your orders go to your residence.",
+        s.residence?.deliveryDayName == null
+            ? "You're verified. Request a delivery day for your residence before ordering."
+            : "You're verified. Your orders go to your residence.",
         style: AppTextStyles.body.copyWith(color: AppColors.success),
       );
     }
@@ -650,17 +802,21 @@ class _StudentHomeCardState extends State<StudentHomeCard> {
             size: 32,
           ),
           title: Text(
-            verified
+            s?.approved == true && r != null && r.deliveryDayName != null
                 ? 'Next delivery to ${r.name}: ${r.nextDeliveryText}'
+                : s?.approved == true && r != null
+                ? 'Delivery day needed for ${r.name}'
                 : 'Student? Get it delivered to your res',
             style: AppTextStyles.subtitle,
           ),
           subtitle: Text(
-            verified
-                ? 'Order by ${r.orderBy}'
+            s?.approved == true && r != null && r.deliveryDayName != null
+                ? 'Order by ${r.orderBy ?? 'the cut-off shown at checkout'}'
+                : s?.approved == true && r != null
+                ? 'No day is scheduled yet. Tap to request one.'
                 : s == null
-                ? 'Orders from R${overview.minOrderAmount.toStringAsFixed(0)}, delivered on your res day'
-                : 'Finish setting up your student account',
+                ? 'From R${overview.minOrderAmount.toStringAsFixed(0)} per supplier · delivered to your res'
+                : 'Set up your campus and residence, then upload your student card',
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
         ),

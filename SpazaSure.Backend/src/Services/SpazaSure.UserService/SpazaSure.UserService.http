@@ -4,3 +4,46 @@ GET {{SpazaSure.UserService_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@customerToken = replace-with-customer-access-token
+@adminToken = replace-with-admin-access-token
+@deliveryDayRequestId = replace-with-request-id
+
+### Get the signed-in student's residence and latest delivery day request
+GET {{SpazaSure.UserService_HostAddress}}/api/customer/student
+Authorization: Bearer {{customerToken}}
+Accept: application/json
+
+### Submit a preferred delivery day (0 = Sunday, 6 = Saturday)
+POST {{SpazaSure.UserService_HostAddress}}/api/customer/student/delivery-day-requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "preferredDay": 5
+}
+
+### List requests awaiting admin review
+GET {{SpazaSure.UserService_HostAddress}}/api/admin/residences/delivery-day-requests?status=pending
+Authorization: Bearer {{adminToken}}
+Accept: application/json
+
+### Approve a request and schedule the residence day
+POST {{SpazaSure.UserService_HostAddress}}/api/admin/residences/delivery-day-requests/{{deliveryDayRequestId}}/decision
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "approve": true,
+  "note": ""
+}
+
+### Decline a request; a reason is required
+POST {{SpazaSure.UserService_HostAddress}}/api/admin/residences/delivery-day-requests/{{deliveryDayRequestId}}/decision
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "approve": false,
+  "note": "No delivery capacity for that day"
+}

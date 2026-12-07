@@ -17,8 +17,8 @@ public class Residence : BaseEntity
     public string Province { get; set; } = string.Empty;
     public double Latitude { get; set; }
     public double Longitude { get; set; }
-    /// <summary>Delivery day of the week, 0 = Sunday … 6 = Saturday.</summary>
-    public int DeliveryDay { get; set; } = (int)DayOfWeek.Friday;
+    /// <summary>Delivery day of the week, 0 = Sunday … 6 = Saturday; null when not scheduled.</summary>
+    public int? DeliveryDay { get; set; }
     /// <summary>Orders count for a delivery day when placed before this hour (SA time) the day before.</summary>
     public int CutoffHour { get; set; } = 18;
     public bool IsActive { get; set; } = true;
@@ -50,4 +50,21 @@ public class StudentProfile : BaseEntity, ICheckedDocument
 
     public User User { get; set; } = null!;
     public Residence? Residence { get; set; }
+}
+
+public class StudentDeliveryDayRequest : BaseEntity
+{
+    public Guid StudentProfileId { get; set; }
+    public Guid ResidenceId { get; set; }
+    /// <summary>Requested delivery day, 0 = Sunday … 6 = Saturday.</summary>
+    public int PreferredDay { get; set; }
+    /// <summary>pending, approved, declined or cancelled</summary>
+    public string Status { get; set; } = "pending";
+    public string? ReviewNote { get; set; }
+    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+
+    public StudentProfile StudentProfile { get; set; } = null!;
+    public Residence Residence { get; set; } = null!;
 }

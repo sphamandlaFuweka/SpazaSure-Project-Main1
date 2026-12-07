@@ -6,11 +6,11 @@ class StudentResidence {
   final String name;
   final String campus;
   final String address;
-  final String deliveryDayName;
+  final String? deliveryDayName;
   final DateTime? nextDeliveryDate;
 
   /// When to order by for the next delivery, e.g. "Thursday 18:00".
-  final String orderBy;
+  final String? orderBy;
 
   const StudentResidence({
     required this.id,
@@ -27,11 +27,11 @@ class StudentResidence {
     name: j['name']?.toString() ?? '',
     campus: j['campus']?.toString() ?? '',
     address: j['address']?.toString() ?? '',
-    deliveryDayName: j['deliveryDayName']?.toString() ?? '',
+    deliveryDayName: j['deliveryDayName']?.toString(),
     nextDeliveryDate: DateTime.tryParse(
       j['nextDeliveryDate']?.toString() ?? '',
     ),
-    orderBy: j['orderBy']?.toString() ?? '',
+    orderBy: j['orderBy']?.toString(),
   );
 
   static const _months = [
@@ -50,10 +50,12 @@ class StudentResidence {
   ];
 
   /// "Friday 5 Dec"
-  String get nextDeliveryText {
+  String? get nextDeliveryText {
+    final day = deliveryDayName;
+    if (day == null || day.isEmpty) return null;
     final d = nextDeliveryDate;
-    if (d == null) return deliveryDayName;
-    return '$deliveryDayName ${d.day} ${_months[d.month - 1]}';
+    if (d == null) return day;
+    return '$day ${d.day} ${_months[d.month - 1]}';
   }
 }
 
@@ -71,6 +73,7 @@ class StudentInfo {
   final String checkStatus;
   final String? checkSummary;
   final String? reviewNote;
+  final StudentDeliveryDayRequest? deliveryDayRequest;
 
   const StudentInfo({
     required this.status,
@@ -82,6 +85,7 @@ class StudentInfo {
     required this.checkStatus,
     this.checkSummary,
     this.reviewNote,
+    this.deliveryDayRequest,
   });
 
   bool get approved => status == 'approved';
@@ -100,7 +104,34 @@ class StudentInfo {
     checkStatus: j['checkStatus']?.toString() ?? 'none',
     checkSummary: j['checkSummary']?.toString(),
     reviewNote: j['reviewNote']?.toString(),
+    deliveryDayRequest: j['deliveryDayRequest'] is Map<String, dynamic>
+        ? StudentDeliveryDayRequest.fromJson(
+            j['deliveryDayRequest'] as Map<String, dynamic>,
+          )
+        : null,
   );
+}
+
+class StudentDeliveryDayRequest {
+  final String id;
+  final String status;
+  final String preferredDayName;
+  final String? reviewNote;
+
+  const StudentDeliveryDayRequest({
+    required this.id,
+    required this.status,
+    required this.preferredDayName,
+    this.reviewNote,
+  });
+
+  factory StudentDeliveryDayRequest.fromJson(Map<String, dynamic> j) =>
+      StudentDeliveryDayRequest(
+        id: j['id']?.toString() ?? '',
+        status: j['status']?.toString() ?? '',
+        preferredDayName: j['preferredDayName']?.toString() ?? '',
+        reviewNote: j['reviewNote']?.toString(),
+      );
 }
 
 class StudentOverview {
@@ -126,7 +157,7 @@ class StudentService {
       campuses: (data['campuses'] as List? ?? const [])
           .map((c) => c.toString())
           .toList(),
-      minOrderAmount: (data['minOrderAmount'] as num?)?.toDouble() ?? 150,
+      minOrderAmount: (data['minOrderAmount'] as num?)?.toDouble() ?? 500,
     );
   }
 
@@ -162,4 +193,9 @@ class StudentService {
         fileBytes: bytes,
         fileName: fileName,
       );
+
+  static Future<Map<String, dynamic>> requestDeliveryDay(int preferredDay) =>
+      ApiService.post('/customer/student/delivery-day-requests', {
+        'preferredDay': preferredDay,
+      });
 }

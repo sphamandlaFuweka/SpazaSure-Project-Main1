@@ -23,7 +23,8 @@ public sealed class CustomerSubscriptionController(
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         var subscription = await CustomerPlus.LatestAsync(db, UserId, cancellationToken);
-        return Ok(ApiResponse<object>.Ok(Overview(subscription)));
+        var bulkMinimum = await BulkMinimumForCustomerAsync(cancellationToken);
+        return Ok(ApiResponse<object>.Ok(Overview(subscription, bulkMinimum)));
     }
 
     [HttpPost("checkout")]
@@ -125,7 +126,8 @@ public sealed class CustomerSubscriptionController(
         var subscription = await CustomerPlus.LatestAsync(db, UserId, cancellationToken);
         if (subscription?.Status == "pending")
             await TryActivatePendingAsync(subscription, cancellationToken);
-        return Ok(ApiResponse<object>.Ok(Overview(subscription)));
+        var bulkMinimum = await BulkMinimumForCustomerAsync(cancellationToken);
+        return Ok(ApiResponse<object>.Ok(Overview(subscription, bulkMinimum)));
     }
 
     [HttpPost("cancel")]
@@ -200,7 +202,15 @@ public sealed class CustomerSubscriptionController(
     private static string PlanName(string? planKey) =>
         planKey == BulkBuying.PlanKey ? "Bulk Buyer" : "SpazaSure Plus";
 
-    private static object Overview(CustomerSubscription? subscription)
+    private async Task<decimal> BulkMinimumForCustomerAsync(CancellationToken cancellationToken)
+    {
+        var rules = await PlatformSettingsStore.LoadAsync(db, cancellationToken);
+        var hasStudentResidence = await db.StudentProfiles.AsNoTracking()
+            .AnyAsync(s => s.UserId == UserId && s.ResidenceId != null, cancellationToken);
+        return hasStudentResidence ? rules.StudentMinOrderAmount : rules.BulkBuyerMinOrderAmount;
+    }
+
+    private static object Overview(CustomerSubscription? subscription, decimal bulkMinimum)
     {
         var isPlusActive = CustomerPlus.IsActive(subscription);
         var currentPlan = isPlusActive ||
@@ -268,7 +278,7 @@ public sealed class CustomerSubscriptionController(
                     {
                         "Everything in SpazaSure Plus",
                         "Shop the bulk marketplace of verified suppliers",
-                        "Orders from R1,000 per supplier",
+                        $"Orders from R{bulkMinimum:N0} per supplier",
                         "Home delivery or collect from the supplier",
                         "Pay safely by card with Paystack"
                     }
