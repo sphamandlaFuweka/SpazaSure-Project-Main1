@@ -137,7 +137,7 @@ public class ShopAuthService(
         if (user is null) return (false, "Invalid phone number or password.", null);
 
         if (user.LockedUntil > DateTime.UtcNow)
-            return (false, "Account locked. Please contact support.", null);
+            return (false, AuthenticationService.LockedMessage, null);
 
         if (user.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
         {

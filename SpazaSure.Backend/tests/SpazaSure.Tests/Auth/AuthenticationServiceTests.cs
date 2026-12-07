@@ -163,7 +163,25 @@ public class AuthenticationServiceTests
             new LoginRequest("lockme@test.com", null, "Password123!"), "127.0.0.1");
 
         success.Should().BeFalse();
-        error.Should().Contain("locked");
+        error.Should().Be(AuthenticationService.LockedMessage);
+    }
+
+    [Fact]
+    public async Task Login_WhileLocked_WrongAndRightPasswordsGetTheSameAnswer()
+    {
+        // Otherwise someone guessing could carry on during the lock and spot the right password
+        var svc = CreateService(out _);
+        await svc.RegisterAsync(new RegisterRequest("supplier", "guess@test.com",
+            "0820000013", "Password123!", "Guess Co", "Bob", null, null, null, AcceptedPrivacyNotice: true), "127.0.0.1");
+        for (int i = 0; i < 5; i++)
+            await svc.LoginAsync(new LoginRequest("guess@test.com", null, "BadPass!"), "127.0.0.1");
+
+        var wrong = await svc.LoginAsync(new LoginRequest("guess@test.com", null, "Another!1"), "127.0.0.1");
+        var right = await svc.LoginAsync(new LoginRequest("guess@test.com", null, "Password123!"), "127.0.0.1");
+
+        wrong.Error.Should().Be(AuthenticationService.LockedMessage);
+        right.Error.Should().Be(AuthenticationService.LockedMessage);
+        right.Success.Should().BeFalse();
     }
 
     [Fact]

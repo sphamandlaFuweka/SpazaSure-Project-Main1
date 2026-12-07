@@ -110,20 +110,25 @@ public class AuthenticationService(
                 (email != null && u.Email != null && u.Email.ToLower() == email.ToLower()) ||
                 (phone != null && u.Phone == phone));
 
+        // A locked account is refused before the password is checked: otherwise guesses could go
+        // on during the lock, and the right one would be revealed by a different message
+        if (user is not null && user.LockedUntil > DateTime.UtcNow)
+            return (false, LockedMessage, null);
+
         if (user is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
         {
             if (user is not null)
             {
                 user.FailedAttempts++;
                 if (user.FailedAttempts >= 5)
+                {
                     user.LockedUntil = DateTime.UtcNow.AddMinutes(15);
+                    user.FailedAttempts = 0;
+                }
                 await db.SaveChangesAsync();
             }
             return (false, "Invalid credentials.", null);
         }
-
-        if (user.LockedUntil > DateTime.UtcNow)
-            return (false, "Account locked. Try again later.", null);
 
         // The admin console and supplier portal are separate apps: an account only signs in to its own.
         // The same generic error is returned so neither portal reveals what kind of account it is.
@@ -198,6 +203,9 @@ public class AuthenticationService(
             await db.SaveChangesAsync();
         }
     }
+
+    /// <summary>Shown while an account is locked after too many wrong passwords.</summary>
+    public const string LockedMessage = "Too many wrong passwords. Try again in 15 minutes, or reset your password.";
 
     public const string SuspendedMessage = "This account has been suspended. Please contact SpazaSure support.";
 
