@@ -30,8 +30,21 @@ public static class OrderPayments
     public static async Task<List<Order>> MarkPaidAsync(
         SpazaSureDbContext db, EventPublisher events, IReadOnlyCollection<Order> orders, CancellationToken ct)
     {
-        var unpaid = orders.Where(o => o.PaymentStatus != "paid").ToList();
+        // Paid, refunded or being refunded orders are never handled again
+        var unpaid = orders.Where(o => o.PaymentStatus is not ("paid" or "refunded" or "refund_needed" or "refund_pending")).ToList();
         if (unpaid.Count == 0) return unpaid;
+
+        // Paid after the order was already cancelled (the checkout was still open): the shop gets
+        // the money back instead of a cancelled order marked paid
+        var cancelled = unpaid.Where(o => o.Status == "cancelled").ToList();
+        foreach (var order in cancelled)
+            await ReturnLatePaymentAsync(db, events, order, ct);
+        unpaid = unpaid.Except(cancelled).ToList();
+        if (unpaid.Count == 0)
+        {
+            await db.SaveChangesAsync(ct);
+            return unpaid;
+        }
 
         foreach (var order in unpaid)
         {
@@ -71,5 +84,48 @@ public static class OrderPayments
             referenceId: unpaid[0].Id.ToString(),
             routingKey: "order.paid");
         return unpaid;
+    }
+
+    /// <summary>
+    /// A cancelled order that was paid anyway: shops get the money in their SpazaSure wallet straight
+    /// away; Bulk Buyers (no wallet) are refunded by an admin, who is alerted. Does not save.
+    /// </summary>
+    private static async Task ReturnLatePaymentAsync(SpazaSureDbContext db, EventPublisher events, Order order, CancellationToken ct)
+    {
+        order.PaymentMethod = "paystack";
+        var shopUserId = order.Shop.UserId.ToString();
+        if (order.Shop.AccountType == ShopAccountTypes.BulkBuyer)
+        {
+            order.PaymentStatus = "refund_needed"; // CancelledCardOrders.RefundNeeded
+            await AdminAlerts.NotifyAdminsAsync(db, events, "finance", "Refund needed",
+                $"Order {order.OrderNumber} was paid (R{order.TotalAmount:F2}) after it had been cancelled. Refund the Bulk Buyer in Paystack.",
+                order.Id.ToString());
+            events.PublishNotification(shopUserId, "order", "Payment for a cancelled order",
+                $"Your payment for order {order.OrderNumber} came through after the order was cancelled. SpazaSure will refund R{order.TotalAmount:F2} to your card.",
+                referenceId: order.Id.ToString());
+            return;
+        }
+
+        var reference = $"{order.PaymentProviderReference}:{order.OrderNumber}";
+        if (!await db.ShopWalletTransactions.AnyAsync(t => t.Reference == reference, ct))
+        {
+            var credit = new ShopWalletTransaction
+            {
+                ShopId = order.ShopId,
+                Amount = order.TotalAmount,
+                Type = "top_up",
+                Status = "approved",
+                Method = "paystack",
+                Reference = reference,
+                Notes = $"Card payment for order {order.OrderNumber}, which was cancelled before the payment came through.",
+                ApprovedAt = DateTime.UtcNow,
+            };
+            db.ShopWalletTransactions.Add(credit);
+            await ShopWallet.SyncTopUpAsync(db, credit, ct);
+        }
+        order.PaymentStatus = "refunded";
+        events.PublishNotification(shopUserId, "wallet", "Payment added to your wallet",
+            $"Your card payment of R{order.TotalAmount:F2} for order {order.OrderNumber} came through after the order was cancelled, so it was added to your SpazaSure wallet.",
+            referenceId: order.Id.ToString());
     }
 }
