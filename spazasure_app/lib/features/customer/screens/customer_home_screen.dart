@@ -16,6 +16,9 @@ import 'package:spazasure_app/features/customer/screens/bulk_shop_screen.dart';
 import 'package:spazasure_app/features/customer/screens/student_screen.dart';
 import 'package:spazasure_app/features/customer/screens/customer_profile_screen.dart';
 import 'package:spazasure_app/providers/auth_provider.dart';
+import 'package:spazasure_app/services/api_service.dart';
+import 'package:spazasure_app/services/customer_profile_service.dart';
+import 'package:spazasure_app/services/profile_service.dart';
 import 'package:provider/provider.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
@@ -264,8 +267,22 @@ class CustomerHomeScreen extends StatelessWidget {
 }
 
 /// The shopper's initials in a circle at the top left; tapping opens My Profile.
-class _ProfileAvatarButton extends StatelessWidget {
+class _ProfileAvatarButton extends StatefulWidget {
   const _ProfileAvatarButton();
+
+  @override
+  State<_ProfileAvatarButton> createState() => _ProfileAvatarButtonState();
+}
+
+class _ProfileAvatarButtonState extends State<_ProfileAvatarButton> {
+  @override
+  void initState() {
+    super.initState();
+    // Load the picture once; the profile screen and uploads keep it up to date after that
+    if (ProfileService.photoUrl.value == null) {
+      CustomerProfileService.getProfile().then((_) {}, onError: (_) {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -288,25 +305,41 @@ class _ProfileAvatarButton extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const CustomerProfileScreen()),
             ),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-              alignment: Alignment.center,
-              child: initials.isEmpty
-                  ? const Icon(Icons.person_rounded, color: AppColors.primary)
-                  : Text(
-                      initials,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
-                    ),
+            child: ValueListenableBuilder<String?>(
+              valueListenable: ProfileService.photoUrl,
+              builder: (context, photoUrl, _) {
+                final url = ApiService.resolveUploadUrl(photoUrl);
+                final fallback = initials.isEmpty
+                    ? const Icon(Icons.person_rounded, color: AppColors.primary)
+                    : Text(
+                        initials,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      );
+                return Container(
+                  width: 40,
+                  height: 40,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: url == null
+                      ? fallback
+                      : Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          width: 40,
+                          height: 40,
+                          errorBuilder: (_, __, ___) => fallback,
+                        ),
+                );
+              },
             ),
           ),
         ),

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
-import { BrandTileLayer, SOUTH_AFRICA_MAP } from '../../components/ui/BrandMap';
+import { BrandTileLayer, MapAutoResize, MapControls, SOUTH_AFRICA_MAP } from '../../components/ui/BrandMap';
 import L from 'leaflet';
 import toast from 'react-hot-toast';
 import { MapPin, Phone, MessageCircle, Mail, Navigation, BadgeCheck, ShieldAlert, Search, MapPinned, Warehouse } from 'lucide-react';
@@ -100,12 +100,17 @@ function MapViewport({
   points,
   province,
   selectedShop,
+  fitKey,
 }: {
   points: [number, number][];
   province?: Province;
   selectedShop?: Shop;
+  /** Changes only when the view should move (a new filter, province, shop or "Show all"). */
+  fitKey: string;
 }) {
   const map = useMap();
+  // Moving only when fitKey changes keeps the map still while people hover, pan and zoom
+  // (it used to re-fit on every screen update, which zoomed in and out by itself)
   useEffect(() => {
     if (selectedShop?.latitude != null && selectedShop.longitude != null) {
       map.flyTo([selectedShop.latitude, selectedShop.longitude], Math.max(map.getZoom(), 13), { duration: 0.6 });
@@ -116,7 +121,7 @@ function MapViewport({
     } else {
       map.flyTo(SOUTH_AFRICA_CENTER, 5, { duration: 0.7 });
     }
-  }, [map, points, province, selectedShop]);
+  }, [map, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
@@ -127,6 +132,7 @@ export default function AdminShopsMapPage() {
   const [provinceName, setProvinceName] = useState('');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [fitRequest, setFitRequest] = useState(0);
   const [suppliers, setSuppliers] = useState<SupplierLocation[]>([]);
   const [reachKm, setReachKm] = useState(50);
   const [showSuppliers, setShowSuppliers] = useState(true);
@@ -163,7 +169,7 @@ export default function AdminShopsMapPage() {
         (compact.length > 0 && !!s.shopNumber?.toLowerCase().includes(compact))));
   }, [shops, filter, provinceName, search]);
 
-  const pinned = visible.filter((s) => s.latitude != null && s.longitude != null);
+  const pinned = useMemo(() => visible.filter((s) => s.latitude != null && s.longitude != null), [visible]);
   const points = useMemo(() => pinned.map((s) => [s.latitude!, s.longitude!] as [number, number]), [pinned]);
   const selected = visible.find((s) => s.id === selectedId);
   const selectedProvince = PROVINCES.find((p) => p.name === provinceName);
@@ -261,7 +267,10 @@ export default function AdminShopsMapPage() {
         <div className="shops-map relative overflow-hidden rounded-2xl border border-primary-100 bg-primary-50 shadow-card xl:col-span-2 h-[560px] compact:h-[440px]">
           <MapContainer center={SOUTH_AFRICA_CENTER} zoom={5} {...SOUTH_AFRICA_MAP} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
             <BrandTileLayer />
-            <MapViewport points={points} province={selectedProvince} selectedShop={selected} />
+            <MapAutoResize />
+            <MapControls onFit={() => { setSelectedId(null); setFitRequest((n) => n + 1); }} fitLabel="Show all shops" />
+            <MapViewport points={points} province={selectedProvince} selectedShop={selected}
+              fitKey={`${filter}|${provinceName}|${search.trim()}|${selectedId ?? ''}|${loading ? 0 : 1}|${fitRequest}`} />
             {pinned.map((s) => (
               <Marker
                 key={s.id}

@@ -1,4 +1,5 @@
 import 'api_service.dart';
+import 'profile_service.dart';
 
 class CustomerProfile {
   final String id;
@@ -90,7 +91,11 @@ class CustomerProfile {
 class CustomerProfileService {
   static Future<CustomerProfile> getProfile() async {
     final res = await ApiService.get('/customer/profile');
-    return CustomerProfile.fromJson(res['data'] as Map<String, dynamic>);
+    final profile = CustomerProfile.fromJson(
+      res['data'] as Map<String, dynamic>,
+    );
+    ProfileService.photoUrl.value = profile.profilePhotoUrl;
+    return profile;
   }
 
   static Future<void> updateProfile({

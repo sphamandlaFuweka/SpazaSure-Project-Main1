@@ -11,11 +11,20 @@ abstract final class BrandMap {
     LatLng(SouthAfrica.bounds.north + 0.5, SouthAfrica.bounds.east + 0.7),
   );
 
-  /// Keeps the camera inside South Africa, so the map can't be dragged away from it.
-  static final cameraConstraint = CameraConstraint.contain(bounds: bounds);
+  /// Keeps the middle of the map inside South Africa. (Keeping the whole view inside it made
+  /// small maps jump and refuse to zoom out smoothly.)
+  static final cameraConstraint = CameraConstraint.containCenter(
+    bounds: bounds,
+  );
 
-  /// Zoomed out no further than the whole country.
-  static const minZoom = 5.0;
+  /// Zoomed out to about the whole country.
+  static const minZoom = 4.5;
+
+  /// Drag, pinch, double-tap and fling, but no rotating: a slight twist of two fingers used
+  /// to turn the map at an angle.
+  static const interaction = InteractionOptions(
+    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+  );
 
   /// Outside the tiles (never visible inside South Africa): the brand's light blue.
   static const background = Color(0xFFEEF2FF);
@@ -35,5 +44,80 @@ abstract final class BrandMap {
     userAgentPackageName: 'com.spazasure.spazasure_app',
     tileBuilder: (context, tile, _) =>
         ColorFiltered(colorFilter: _tint, child: tile),
+  );
+}
+
+/// Floating map buttons, like ride-hailing apps: zoom in and out, where I am, and an optional
+/// "show everything" button. Place it in a Stack over the FlutterMap.
+class BrandMapControls extends StatelessWidget {
+  const BrandMapControls({
+    super.key,
+    required this.controller,
+    this.onLocate,
+    this.onFit,
+    this.fitTooltip = 'Show all',
+  });
+
+  final MapController controller;
+  final VoidCallback? onLocate;
+  final VoidCallback? onFit;
+  final String fitTooltip;
+
+  void _zoom(double by) {
+    final camera = controller.camera;
+    final zoom = (camera.zoom + by).clamp(
+      camera.minZoom ?? BrandMap.minZoom,
+      camera.maxZoom ?? 19.0,
+    );
+    controller.move(camera.center, zoom);
+  }
+
+  Widget _button(IconData icon, String tooltip, VoidCallback onTap) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        width: 42,
+        height: 42,
+        child: Icon(icon, size: 20, color: const Color(0xFF25449A)),
+      ),
+    ),
+  );
+
+  Widget _group(List<Widget> buttons) => Material(
+    color: Colors.white,
+    elevation: 4,
+    shadowColor: Colors.black26,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 42, child: Divider(height: 1)),
+          buttons[i],
+        ],
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _group([
+        _button(Icons.add_rounded, 'Zoom in', () => _zoom(1)),
+        _button(Icons.remove_rounded, 'Zoom out', () => _zoom(-1)),
+      ]),
+      if (onLocate != null || onFit != null) ...[
+        const SizedBox(height: 10),
+        _group([
+          if (onLocate != null)
+            _button(Icons.my_location_rounded, 'Where I am', onLocate!),
+          if (onFit != null)
+            _button(Icons.fit_screen_rounded, fitTooltip, onFit!),
+        ]),
+      ],
+    ],
   );
 }

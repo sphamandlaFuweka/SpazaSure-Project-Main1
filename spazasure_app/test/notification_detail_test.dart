@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spazasure_app/features/notifications/widgets/notification_subject.dart';
 import 'package:spazasure_app/features/notifications/screens/notification_detail_screen.dart';
 import 'package:spazasure_app/models/models.dart';
 
 void main() {
-  testWidgets('a notification opens on its own page with one clear action', (
+  testWidgets('an order notification opens with the order inside it', (
     tester,
   ) async {
     final notif = AppNotification(
@@ -23,7 +24,8 @@ void main() {
 
     expect(find.text('Order SS-1042 dispatched'), findsOneWidget);
     expect(find.textContaining('on its way with Thabo'), findsOneWidget);
-    expect(find.text('View order'), findsOneWidget);
+    // The order itself loads inside the notification, with its own actions
+    expect(find.byType(NotificationSubject), findsOneWidget);
     expect(find.byTooltip('Mark as unread'), findsOneWidget);
     expect(find.byTooltip('Delete'), findsOneWidget);
   });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:spazasure_app/core/constants/app_colors.dart';
 import 'package:spazasure_app/services/api_service.dart';
+import 'package:spazasure_app/services/profile_service.dart';
 
 /// Round avatar showing the profile picture (or initials) that uploads a new one when tapped.
 class EditableAvatar extends StatefulWidget {
@@ -73,6 +74,7 @@ class _EditableAvatarState extends State<EditableAvatar> {
       if (url == null || url.isEmpty) {
         throw ApiException('No picture URL returned.', 0);
       }
+      ProfileService.photoUrl.value = url;
       if (!mounted) return;
       widget.onUploaded(url);
       _toast('Profile picture updated', AppColors.success);

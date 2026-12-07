@@ -115,6 +115,33 @@ public class ShopVerificationTests
     }
 
     [Fact]
+    public async Task PublicLookup_FindsAShopByItsPhoneNumber_ButNotShoppers()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var owner = new User { Email = "o@test.com", Phone = "0820009100", PasswordHash = "h", RoleId = Guid.NewGuid() };
+        var shopper = new User { Email = "c@test.com", Phone = "0820009200", PasswordHash = "h", RoleId = Guid.NewGuid() };
+        db.Users.AddRange(owner, shopper);
+        db.SpazaShops.Add(new SpazaShop
+        {
+            UserId = owner.Id, ShopName = "Gogo's Corner", OwnerName = "Gogo", Phone = "0820009100",
+            Address = "1 St", City = "Soweto", Province = "Gauteng", ShopCode = "SS654321",
+        });
+        db.SpazaShops.Add(new SpazaShop
+        {
+            UserId = shopper.Id, ShopName = "Bulk buyer", OwnerName = "Sipho", Phone = "0820009200",
+            Address = "2 St", AccountType = "bulk_buyer",
+        });
+        await db.SaveChangesAsync();
+
+        var found = await new PublicShopVerificationController(db).Verify("+27 82 000 9100");
+        var json = JsonSerializer.Serialize(((OkObjectResult)found).Value);
+        json.Should().Contain("Gogo").And.Contain("SS654321").And.NotContain("0820009100");
+
+        (await new PublicShopVerificationController(db).Verify("082 000 9200")).Should().BeOfType<NotFoundObjectResult>();
+        (await new PublicShopVerificationController(db).Verify("0820009999")).Should().BeOfType<NotFoundObjectResult>();
+    }
+
+    [Fact]
     public async Task PublicLookup_UnknownNumber_IsNotFound()
     {
         var db = DbContextHelper.CreateInMemoryDb();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapContainer, useMapEvents } from 'react-leaflet';
-import { BrandTileLayer, SOUTH_AFRICA_MAP } from './BrandMap';
+import { BrandTileLayer, MapAutoResize, MapControls, SOUTH_AFRICA_MAP } from './BrandMap';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, Check, Loader2, Hand } from 'lucide-react';
 import { Modal } from './index';
@@ -69,6 +69,8 @@ export default function MapPinPicker({ initial, typedAddress, onPick, onClose }:
         <div className="relative h-[360px] rounded-2xl overflow-hidden border border-brand-blue-light">
           <MapContainer center={center} zoom={initial ? 17 : 12} {...SOUTH_AFRICA_MAP} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
             <BrandTileLayer />
+            <MapAutoResize />
+            <MapControls />
             <CenterTracker
               onMoving={() => setMoving(true)}
               onMove={(lat, lng) => { setMoving(false); setCenter([lat, lng]); lookUp(lat, lng); }}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MapContainer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
-import { BrandTileLayer, SOUTH_AFRICA_MAP } from '../../components/ui/BrandMap';
+import { BrandTileLayer, MapAutoResize, MapControls, SOUTH_AFRICA_MAP } from '../../components/ui/BrandMap';
 import L from 'leaflet';
 import { Modal } from '../../components/ui';
 import type { Order } from '../../types';
@@ -46,15 +46,16 @@ const shopIcon = createIcon('#f59e0b',
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
 );
 
-function FitBounds({ points }: { points: LatLng[] }) {
+function FitBounds({ points, fitKey }: { points: LatLng[]; fitKey: string }) {
   const map = useMap();
+  // Fits once per change of places (or "Show route"), not on every re-render
   useEffect(() => {
     if (points.length >= 2) {
       map.fitBounds(L.latLngBounds(points.map((p) => L.latLng(p[0], p[1]))), { padding: [50, 50] });
     } else if (points.length === 1) {
       map.setView(points[0], 14);
     }
-  }, [map, points]);
+  }, [map, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
@@ -89,6 +90,7 @@ export default function DeliveryTrackingModal({ order, onClose }: Props) {
   const [supplierCoords, setSupplierCoords] = useState<LatLng | null>(null);
   const [supplierCity, setSupplierCity] = useState<string>('');
   const [loadingOrigin, setLoadingOrigin] = useState(true);
+  const [fitRequest, setFitRequest] = useState(0);
 
   // The supplier's saved business location is the delivery origin
   useEffect(() => {
@@ -139,7 +141,9 @@ export default function DeliveryTrackingModal({ order, onClose }: Props) {
           ) : (
             <MapContainer center={points[0]} zoom={13} {...SOUTH_AFRICA_MAP} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
             <BrandTileLayer />
-              <FitBounds points={points} />
+              <MapAutoResize />
+              <MapControls onFit={() => setFitRequest((n) => n + 1)} fitLabel="Show the route" />
+              <FitBounds points={points} fitKey={`${points.map((p) => p.join(',')).join('|')}|${fitRequest}`} />
 
               {supplierCoords && shopCoords && (
                 <Polyline

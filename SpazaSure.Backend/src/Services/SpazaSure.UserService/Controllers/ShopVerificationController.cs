@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.Infrastructure.Data;
 using SpazaSure.Shared.Models;
+using SpazaSure.Shared.Helpers;
+using SpazaSure.Infrastructure.Entities;
 
 namespace SpazaSure.UserService.Controllers;
 
@@ -16,18 +18,42 @@ namespace SpazaSure.UserService.Controllers;
 [AllowAnonymous]
 public class PublicShopVerificationController(SpazaSureDbContext db) : ControllerBase
 {
+    /// <summary>
+    /// Finds a shop by its shop number (SS482913, 482913, the sticker's link) or by the shop's
+    /// phone number (082 123 4567, +27 82 123 4567).
+    /// </summary>
     [HttpGet("{code}")]
     public async Task<IActionResult> Verify(string code)
     {
+        var shops = db.SpazaShops.AsNoTracking().Include(s => s.Documents);
+        SpazaShop? shop;
         var shopCode = ShopVerification.Normalize(code);
-        if (shopCode is null)
-            return BadRequest(ApiResponse.Fail("Shop numbers look like SS482913. Check the number and try again."));
-
-        var shop = await db.SpazaShops.AsNoTracking()
-            .Include(s => s.Documents)
-            .FirstOrDefaultAsync(s => s.ShopCode == shopCode);
-        if (shop is null)
-            return NotFound(ApiResponse.Fail($"There is no SpazaSure shop with number {shopCode}."));
+        if (shopCode is not null)
+        {
+            shop = await shops.FirstOrDefaultAsync(s => s.ShopCode == shopCode);
+            if (shop is null)
+                return NotFound(ApiResponse.Fail($"There is no SpazaSure shop with number {shopCode}."));
+        }
+        else if (SaValidation.NormalizePhone(Uri.UnescapeDataString(code)) is { } phone)
+        {
+            // Phones are saved as typed at sign-up, so match the common forms
+            var national = phone[3..];
+            string[] forms = [phone, "0" + national, "27" + national];
+            // Only spaza shops: shoppers' and students' accounts are never shown
+            shop = await shops
+                .Where(s => s.AccountType == ShopAccountTypes.Shop)
+                .Where(s => forms.Contains(s.Phone) || forms.Contains(s.User.Phone))
+                .OrderByDescending(s => s.Status == "verified").ThenBy(s => s.CreatedAt)
+                .FirstOrDefaultAsync();
+            if (shop is null)
+                return NotFound(ApiResponse.Fail("There is no SpazaSure shop with that phone number."));
+        }
+        else
+        {
+            return BadRequest(ApiResponse.Fail(
+                "Type the shop number from the sticker (like SS482913) or the shop's phone number (like 082 123 4567)."));
+        }
+        shopCode = shop.ShopCode ?? "-";
 
         var result = ShopVerification.Evaluate(shop, shop.Documents, DateOnly.FromDateTime(DateTime.UtcNow));
         return Ok(ApiResponse<object>.Ok(new

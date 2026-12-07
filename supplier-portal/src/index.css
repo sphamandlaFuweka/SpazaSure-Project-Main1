@@ -1288,3 +1288,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .sidebar-scroll::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.12); }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.22); }
 .sidebar-scroll { scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
+
+/* Map buttons stay white on the map in both themes */
+.dark .portal-shell .leaflet-container .bg-white { background-color: #ffffff !important; }
+.dark .portal-shell .leaflet-container .bg-slate-100 { background-color: #f1f5f9 !important; }

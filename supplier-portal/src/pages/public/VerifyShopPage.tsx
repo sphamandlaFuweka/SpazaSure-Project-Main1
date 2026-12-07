@@ -103,9 +103,9 @@ export default function VerifyShopPage() {
         )}
 
         <form onSubmit={submit} className="card p-5 space-y-3">
-          <label htmlFor="shop-number" className="label">{code ? 'Check another shop' : 'Enter the shop number on the sticker'}</label>
+          <label htmlFor="shop-number" className="label">{code ? 'Check another shop' : "Enter the shop number on the sticker or the shop's phone number"}</label>
           <div className="flex gap-2">
-            <input id="shop-number" className="input font-mono uppercase placeholder:normal-case flex-1" placeholder="e.g. SS482913"
+            <input id="shop-number" className="input font-mono uppercase placeholder:normal-case flex-1" placeholder="e.g. SS482913 or 082 123 4567"
               value={input} onChange={(e) => setInput(e.target.value)} maxLength={20} autoComplete="off" />
             <button type="submit" disabled={!input.trim()} className="btn-primary px-4" aria-label="Check shop">
               <Search size={16} />

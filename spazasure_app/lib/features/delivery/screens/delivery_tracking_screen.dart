@@ -151,6 +151,7 @@ class _DeliveryTrackingScreenState extends State<DeliveryTrackingScreen> {
                       minZoom: BrandMap.minZoom,
                       cameraConstraint: BrandMap.cameraConstraint,
                       backgroundColor: BrandMap.background,
+                      interactionOptions: BrandMap.interaction,
                       // The shop moved the map: stop snapping back to the driver
                       onPositionChanged: (_, hasGesture) {
                         if (hasGesture && _followDriver) {
@@ -224,6 +225,11 @@ class _DeliveryTrackingScreenState extends State<DeliveryTrackingScreen> {
           ),
 
           // Order number, and a button to find the driver again after moving the map
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 76,
+            left: 16,
+            child: BrandMapControls(controller: _map),
+          ),
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             right: 16,

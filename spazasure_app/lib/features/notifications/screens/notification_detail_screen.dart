@@ -5,6 +5,7 @@ import 'package:spazasure_app/core/constants/app_text_styles.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
 import 'package:spazasure_app/core/widgets/notification_detail_sheet.dart';
 import 'package:spazasure_app/core/widgets/notification_popup_host.dart';
+import 'package:spazasure_app/features/notifications/widgets/notification_subject.dart';
 import 'package:spazasure_app/models/models.dart';
 import 'package:spazasure_app/services/notification_service.dart';
 
@@ -133,7 +134,12 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
     final n = _n;
     final type = n?.type ?? widget.fallbackType ?? 'system';
     final color = notificationColors[type] ?? AppColors.textSecondary;
-    final canOpen = NotificationService.canOpen(type);
+    final referenceId = n?.referenceId ?? widget.fallbackReferenceId;
+    // Orders show inside the notification with their own actions
+    final subjectHasActions =
+        (type == 'order' || type == 'delivery') &&
+        NotificationSubject.shows(type, referenceId);
+    final canOpen = NotificationService.canOpen(type) && !subjectHasActions;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: BrandAppBar(
@@ -176,6 +182,8 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                       style: AppTextStyles.subtitle,
                     ),
                     const SizedBox(height: 16),
+                    NotificationSubject(type: type, referenceId: referenceId),
+                    const SizedBox(height: 12),
                     if (canOpen)
                       FilledButton(
                         onPressed: _openTarget,
@@ -229,6 +237,10 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                   n.body.isEmpty ? 'No further details.' : n.body,
                   style: AppTextStyles.body.copyWith(height: 1.55),
                 ),
+                if (NotificationSubject.shows(type, referenceId)) ...[
+                  const SizedBox(height: 20),
+                  NotificationSubject(type: type, referenceId: referenceId),
+                ],
                 if (canOpen) ...[
                   const SizedBox(height: 28),
                   SizedBox(

@@ -269,6 +269,7 @@ class _CustomerShopsScreenState extends State<CustomerShopsScreen> {
                       minZoom: BrandMap.minZoom,
                       cameraConstraint: BrandMap.cameraConstraint,
                       backgroundColor: BrandMap.background,
+                      interactionOptions: BrandMap.interaction,
                       onMapReady: () {
                         _mapReady = true;
                         _frameMap();
@@ -306,13 +307,13 @@ class _CustomerShopsScreenState extends State<CustomerShopsScreen> {
                     ],
                   ),
                   Positioned(
-                    right: 8,
-                    top: 8,
-                    child: FloatingActionButton.small(
-                      heroTag: 'shops-recenter',
-                      tooltip: 'Centre on my area',
-                      onPressed: _recenter,
-                      child: const Icon(Icons.my_location_rounded),
+                    right: 10,
+                    bottom: 10,
+                    child: BrandMapControls(
+                      controller: _mapController,
+                      onLocate: _recenter,
+                      onFit: _frameMap,
+                      fitTooltip: 'Show all shops',
                     ),
                   ),
                 ],

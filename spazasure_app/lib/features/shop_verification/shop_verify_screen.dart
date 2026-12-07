@@ -18,6 +18,22 @@ String? normalizeShopNumber(String? input) {
   return RegExp(r'^\d{6}$').hasMatch(compact) ? 'SS$compact' : null;
 }
 
+/// A South African phone number typed any common way ("082 123 4567", "+27 82 123 4567")
+/// as +27821234567, or null when it isn't one.
+String? normalizeSaPhone(String? input) {
+  if (input == null) return null;
+  final value = input.trim();
+  if (value.isEmpty || RegExp(r'[^0-9 +\-()]').hasMatch(value)) return null;
+  final digits = value.replaceAll(RegExp(r'\D'), '');
+  final national = digits.startsWith('27') && digits.length == 11
+      ? digits.substring(2)
+      : digits.startsWith('0') && digits.length == 10
+      ? digits.substring(1)
+      : null;
+  if (national == null || !RegExp(r'^[1-8]').hasMatch(national)) return null;
+  return '+27$national';
+}
+
 /// True when a scanned QR code is a SpazaSure shop sticker rather than a product code.
 bool isShopStickerCode(String code) {
   final value = code.trim();
@@ -59,6 +75,10 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
 
   /// Checks as soon as a whole shop number is typed, so there's no need to press Check.
   void _onTyped(String value) {
+    // Six digits alone may be the start of a phone number, so only "SS…" checks by itself
+    if (!value.trim().toUpperCase().startsWith('SS') && !value.contains('/')) {
+      return;
+    }
     final code = normalizeShopNumber(value);
     if (code != null && code != _result?['shopNumber'] && !_loading) _check();
   }
@@ -84,13 +104,16 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
   }
 
   Future<void> _check() async {
-    final code = normalizeShopNumber(_controller.text);
+    final code =
+        normalizeShopNumber(_controller.text) ??
+        normalizeSaPhone(_controller.text);
     FocusScope.of(context).unfocus();
     if (code == null) {
       setState(() {
         _result = null;
         _error =
-            'Shop numbers look like SS482913. Check the number on the sticker.';
+            'Type the shop number from the sticker (like SS482913) or the '
+            "shop's phone number (like 082 123 4567).";
       });
       return;
     }
@@ -99,7 +122,9 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
       _error = null;
     });
     try {
-      final res = await ApiService.get('/public/shops/$code');
+      final res = await ApiService.get(
+        '/public/shops/${Uri.encodeComponent(code)}',
+      );
       if (!mounted) return;
       setState(() => _result = res['data'] as Map<String, dynamic>);
     } catch (e) {
@@ -174,7 +199,7 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Type the shop number on the sticker',
+            "Type the shop number on the sticker or the shop's phone number",
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -189,7 +214,9 @@ class _ShopVerifyScreenState extends State<ShopVerifyScreen> {
                   textInputAction: TextInputAction.search,
                   onChanged: _onTyped,
                   onSubmitted: (_) => _check(),
-                  decoration: const InputDecoration(hintText: 'e.g. SS482913'),
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. SS482913 or 082 123 4567',
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

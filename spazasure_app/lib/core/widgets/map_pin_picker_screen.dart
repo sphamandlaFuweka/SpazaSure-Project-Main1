@@ -138,6 +138,7 @@ class _MapPinPickerScreenState extends State<MapPinPickerScreen> {
               maxZoom: 19,
               cameraConstraint: BrandMap.cameraConstraint,
               backgroundColor: BrandMap.background,
+              interactionOptions: BrandMap.interaction,
               onPositionChanged: _onMoved,
             ),
             children: [BrandMap.tiles()],
@@ -191,6 +192,11 @@ class _MapPinPickerScreenState extends State<MapPinPickerScreen> {
                 ],
               ),
             ),
+          ),
+          Positioned(
+            right: 12,
+            bottom: 222,
+            child: BrandMapControls(controller: _map),
           ),
           Positioned(
             right: 12,

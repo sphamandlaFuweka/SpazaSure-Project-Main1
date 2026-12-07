@@ -35,6 +35,7 @@ class CustomerSubscriptionPlan {
 class CustomerSubscriptionOverview {
   final String currentPlan;
   final String status;
+
   /// Plus features are on: from Plus itself, or included in Bulk Buyer.
   final bool isPlusActive;
 
