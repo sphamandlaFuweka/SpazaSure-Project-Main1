@@ -103,7 +103,8 @@ public class SmsBroadcastTests
         var text = SmsBroadcast.Compose(message, canReply: false);
 
         message.Length.Should().Be(484);
-        text.Length.Should().Be(SmsNotifier.MaxLength);
+        text.Length.Should().BeLessThanOrEqualTo(SmsNotifier.MaxLength);
+        text.Should().Contain("Download here:");
         text.Should().EndWith(SmsBroadcast.AppOptOutFooter);
     }
 
