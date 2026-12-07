@@ -50,6 +50,11 @@ builder.Services.AddRateLimiter(o =>
             return RateLimitPartition.GetFixedWindowLimiter("reset:" + ip, _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 });
 
+        // Checking a shop (by sticker number or phone number): enough for real use, too few to
+        // try phone numbers one after another
+        if (path.StartsWithSegments("/api/public/shops"))
+            return RateLimitPartition.GetFixedWindowLimiter("shop-check:" + ip, _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 30, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 });
         // The public website's waitlist form: real people sign up once or twice, bots many times
         if (path.StartsWithSegments("/api/public/waitlist"))
             return RateLimitPartition.GetFixedWindowLimiter("waitlist:" + ip, _ => new FixedWindowRateLimiterOptions
