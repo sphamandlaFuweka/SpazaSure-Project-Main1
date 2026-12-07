@@ -20,6 +20,7 @@ builder.Services.AddHttpClient<PaystackSplitPaymentService>(c => c.Timeout = Tim
 builder.Services.AddHttpClient<PaystackTransferService>(c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddHostedService<AutomaticPayoutWorker>();
 builder.Services.AddHostedService<GroupBuyExpiryWorker>();
+builder.Services.AddHostedService<SpazaSure.OrderService.Services.UnacceptedOrdersWorker>();
 
 // RabbitMQ Event Publisher for notifications
 builder.Services.AddSingleton(sp =>

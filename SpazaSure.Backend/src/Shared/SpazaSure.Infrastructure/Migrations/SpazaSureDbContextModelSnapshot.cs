@@ -1630,6 +1630,14 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("AcceptLateAlertAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accept_late_alert_at");
+
+                    b.Property<DateTime?>("AcceptReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accept_reminder_sent_at");
+
                     b.Property<DateTime?>("CollectedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("collected_at");

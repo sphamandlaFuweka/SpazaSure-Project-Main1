@@ -42,6 +42,10 @@ public class Order : BaseEntity
     public string? PayoutReference { get; set; }
     /// <summary>When an automatic Paystack payout to the supplier was started; PaidOutAt is set once it succeeds.</summary>
     public DateTime? PayoutInitiatedAt { get; set; }
+    /// <summary>When the supplier was reminded to accept an order still waiting for them.</summary>
+    public DateTime? AcceptReminderSentAt { get; set; }
+    /// <summary>When admins were told the supplier still hadn't accepted it.</summary>
+    public DateTime? AcceptLateAlertAt { get; set; }
     /// <summary>The branch (warehouse) the order ships from; null for the head office.</summary>
     public Guid? SupplierBranchId { get; set; }
     /// <summary>The driver an admin allocated to deliver this order.</summary>

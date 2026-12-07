@@ -2494,4 +2494,12 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261206191725_AddNewsArticles', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Reminders for orders a supplier hasn't accepted
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS accept_reminder_sent_at timestamp with time zone;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS accept_late_alert_at timestamp with time zone;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261207042441_AddOrderAcceptReminders', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;
