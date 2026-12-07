@@ -261,7 +261,7 @@ class _ReportScreenState extends State<ReportScreen> {
       withData:
           true, // portable bytes across mobile/web/desktop, no dart:io needed
     );
-    if (result != null && result.files.isNotEmpty) {
+    if (result != null && result.files.isNotEmpty && mounted) {
       setState(() => _photoFile = result.files.single);
     }
   }

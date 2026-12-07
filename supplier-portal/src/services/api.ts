@@ -883,6 +883,9 @@ export const adminOrdersApi = {
     api.get(`/admin/orders/${id}`).then((r) => r.data?.data ?? r.data),
   updateStatus: (id: string, status: string, reason?: string) =>
     api.patch(`/admin/orders/${id}/status`, { status, reason }).then((r) => r.data),
+  /** Records a refund made by hand for a cancelled card order */
+  refundDone: (id: string, reference: string) =>
+    api.post(`/admin/orders/${id}/refund-done`, { reference }).then((r) => r.data as { message?: string }),
   getDispute: (id: string) =>
     api.get(`/admin/orders/${id}/dispute`).then(unwrap<DeliveryDispute>),
   resolveDispute: (id: string, resolution: 'release_supplier' | 'refund_shop' | 'confirm_refund', note?: string) =>

@@ -85,6 +85,8 @@ const paymentStatusMap: Record<PaymentStatus, { label: string; className: string
   released:  { label: 'Released',   className: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
   failed:    { label: 'Failed',     className: 'bg-red-50 text-red-700 border border-red-200' },
   refunded:  { label: 'Refunded',   className: 'bg-orange-50 text-orange-700 border border-orange-200' },
+  refund_pending: { label: 'Refunding', className: 'bg-amber-50 text-amber-700 border border-amber-200' },
+  refund_needed:  { label: 'Refund needed', className: 'bg-red-50 text-red-700 border border-red-200' },
 };
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {

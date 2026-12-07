@@ -417,6 +417,8 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
         await ShopWallet.SyncOrderAsync(db, order);
         await OrderStock.SyncAsync(db, order, heldStock);
         await db.SaveChangesAsync();
+        // Cancelling an order the shop paid by card refunds the card
+        var cardRefund = await SpazaSure.OrderService.Services.CancelledCardOrders.RefundAsync(db, paystack, events, order, ct: HttpContext?.RequestAborted ?? default);
 
         if (previousStatus != order.Status && driverAlerts is not null)
             await driverAlerts.OrderStatusChangedAsync(order);
@@ -434,7 +436,7 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
                 _ => $"was updated to {order.Status} by SpazaSure.",
             };
             var refund = order.Status == "cancelled" && order.PaymentMethod == ShopWallet.PaymentMethod
-                ? $" R{order.TotalAmount:F2} is back in your wallet." : "";
+                ? $" R{order.TotalAmount:F2} is back in your wallet." : cardRefund;
             var priority = order.Status == "cancelled" ? "high" : "normal";
             events.PublishNotification(parties.ShopUserId.ToString(), "order", $"Order {order.Status}",
                 $"Your order {order.OrderNumber} {detail}{refund}", priority, order.Id.ToString(), $"order.{order.Status}");
@@ -443,6 +445,32 @@ public class AdminOrdersController(SpazaSureDbContext db, EventPublisher events,
         }
 
         return Ok(ApiResponse<object>.Ok(new { order.Id, order.Status }));
+    }
+
+    /// <summary>
+    /// Records a refund an admin made by hand for a cancelled card order (one that couldn't be
+    /// refunded automatically), and tells the shop.
+    /// </summary>
+    [HttpPost("{id:guid}/refund-done")]
+    public async Task<IActionResult> RefundDone(Guid id, [FromBody] RefundDoneRequest req)
+    {
+        var order = await db.Orders.Include(o => o.Shop).FirstOrDefaultAsync(o => o.Id == id);
+        if (order is null) return NotFound(ApiResponse.Fail("Order not found."));
+        if (order.PaymentStatus is not (SpazaSure.OrderService.Services.CancelledCardOrders.RefundNeeded
+                or SpazaSure.OrderService.Services.CancelledCardOrders.RefundPending))
+            return BadRequest(ApiResponse.Fail("This order isn't waiting for a refund."));
+        var reference = req.Reference?.Trim();
+        if (string.IsNullOrEmpty(reference) || reference.Length > 100)
+            return BadRequest(ApiResponse.Fail("Enter the refund reference from Paystack or the bank."));
+
+        order.PaymentStatus = "refunded";
+        order.Notes = (string.IsNullOrWhiteSpace(order.Notes) ? "" : order.Notes + "\n") + $"Refunded by an admin, reference {reference}.";
+        order.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        events.PublishNotification(order.Shop.UserId.ToString(), "order", "Refund sent",
+            $"R{order.TotalAmount:F2} for cancelled order {order.OrderNumber} was refunded (reference {reference}).",
+            referenceId: order.Id.ToString());
+        return Ok(ApiResponse<object>.Ok(new { order.Id, order.PaymentStatus }, "Refund recorded and the shop was told."));
     }
 
     private Task<AdminDisputeResult?> LoadDisputeAsync(Guid orderId, CancellationToken cancellationToken) =>
@@ -513,3 +541,5 @@ public sealed class AdminDisputeResult
     public string OrderNumber { get; set; } = "";
     public string ShopName { get; set; } = "";
 }
+
+public record RefundDoneRequest(string? Reference);

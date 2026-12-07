@@ -669,6 +669,9 @@ class ReceiptScreen extends StatelessWidget {
         return 'Failed';
       case 'refunded':
         return 'Refunded';
+      case 'refund_pending':
+      case 'refund_needed':
+        return 'Being refunded';
       default:
         return status[0].toUpperCase() + status.substring(1);
     }
@@ -686,6 +689,8 @@ class ReceiptScreen extends StatelessWidget {
       case 'failed':
         return AppColors.error;
       case 'refunded':
+      case 'refund_pending':
+      case 'refund_needed':
         return AppColors.secondary;
       default:
         return AppColors.textSecondary;

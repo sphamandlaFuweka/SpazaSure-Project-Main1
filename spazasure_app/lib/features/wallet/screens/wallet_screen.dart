@@ -53,6 +53,7 @@ class _WalletScreenState extends State<WalletScreen> {
     try {
       final res = await ApiService.get('/shop/wallet');
       final data = res['data'] as Map<String, dynamic>;
+      if (!mounted) return;
       setState(() {
         _balance = (data['balance'] as num?)?.toDouble() ?? 0;
         _totalSpent = (data['totalSpent'] as num?)?.toDouble() ?? 0;

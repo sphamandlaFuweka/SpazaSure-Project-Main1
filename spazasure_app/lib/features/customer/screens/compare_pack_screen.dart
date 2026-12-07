@@ -83,6 +83,7 @@ class _ComparePackScreenState extends State<ComparePackScreen> {
   }
 
   Future<void> _check(String path) async {
+    if (!mounted) return;
     setState(() => _reading = true);
     try {
       final text = widget.readText != null

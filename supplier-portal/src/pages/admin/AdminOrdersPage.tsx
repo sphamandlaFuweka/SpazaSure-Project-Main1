@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Eye, CheckCircle, XCircle, Truck, ShoppingCart, Clock, DollarSign, Loader2, Receipt, FileText } from 'lucide-react';
+import { Search, Eye, CheckCircle, XCircle, Truck, ShoppingCart, Clock, DollarSign, Loader2, Receipt, FileText, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import clsx from 'clsx';
@@ -317,6 +317,24 @@ export default function AdminOrdersPage() {
                       <button onClick={() => setReceiptOrder(mapToOrder(order))} className="p-2 rounded-lg text-gray-400 hover:text-green-600 hover:bg-green-50 transition-all" title="View Receipt">
                         <Receipt size={14} />
                       </button>
+                      {(order.paymentStatus === 'refund_needed' || order.paymentStatus === 'refund_pending') && (
+                        <button
+                          onClick={async () => {
+                            const reference = window.prompt(`Refund R${Number(order.totalAmount ?? 0).toFixed(2)} to the shop in Paystack (or by EFT), then enter the refund reference:`);
+                            if (!reference?.trim()) return;
+                            try {
+                              const res = await adminOrdersApi.refundDone(order.id, reference.trim());
+                              toast.success(res.message ?? 'Refund recorded.');
+                              loadOrders();
+                            } catch (err: any) {
+                              toast.error(err?.response?.data?.message ?? 'Could not record the refund');
+                            }
+                          }}
+                          className="p-2 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-all" title="Record the refund"
+                        >
+                          <Undo2 size={14} />
+                        </button>
+                      )}
                       {['confirmed', 'processing', 'ready', 'dispatched', 'delivered'].includes(order.status) && (
                         <button onClick={() => invoicesApi.open(order.id).catch(() => undefined)} className="p-2 rounded-lg text-gray-400 hover:text-primary hover:bg-primary-50 transition-all" title="Tax invoice (PDF)">
                           <FileText size={14} />

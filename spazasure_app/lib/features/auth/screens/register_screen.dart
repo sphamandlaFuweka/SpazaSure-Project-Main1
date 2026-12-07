@@ -1228,7 +1228,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
-      if (result != null && result.files.isNotEmpty) {
+      if (result != null && result.files.isNotEmpty && mounted) {
         setState(() => _pickedDocs[docType] = result.files.first);
       }
     } catch (error) {

@@ -245,6 +245,8 @@ public class OrdersController(SpazaSureDbContext db, EventPublisher events, Driv
         // A cancelled order gives its stock back
         await OrderStock.SyncAsync(db, order, heldStock);
         await db.SaveChangesAsync();
+        // A card-paid order the supplier cancels is refunded to the shop
+        var refundNote = await SpazaSure.OrderService.Services.CancelledCardOrders.RefundAsync(db, paystack, events, order, ct: HttpContext?.RequestAborted ?? default);
         // The driver hears when the order is ready to collect, or cancelled
         if (driverAlerts is not null) await driverAlerts.OrderStatusChangedAsync(order);
 
@@ -261,7 +263,7 @@ public class OrdersController(SpazaSureDbContext db, EventPublisher events, Driv
                 ["dispatched"] = $"Your order {order.OrderNumber} has been dispatched and is on its way!",
                 ["delivered"] = $"Your order {order.OrderNumber} has been delivered.",
                 ["cancelled"] = $"Your order {order.OrderNumber} was cancelled. Reason: {req.Reason ?? "N/A"}"
-                    + (order.PaymentMethod == ShopWallet.PaymentMethod ? $" R{order.TotalAmount:F2} is back in your wallet." : ""),
+                    + (order.PaymentMethod == ShopWallet.PaymentMethod ? $" R{order.TotalAmount:F2} is back in your wallet." : refundNote),
             };
             var msg = statusMessages.GetValueOrDefault(req.Status, $"Your order {order.OrderNumber} status changed to {req.Status}.");
             events.PublishNotification(

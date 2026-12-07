@@ -73,6 +73,38 @@ public class OrderStatusTransitionTests
         result.Should().BeOfType<BadRequestObjectResult>();
     }
 
+    [Fact]
+    public async Task SupplierCancelling_ACardPaidOrder_FlagsTheShopsRefund()
+    {
+        // Without Paystack set up (as here) the refund can't start, so admins must refund by hand
+        var (ctrl, db, supplierId) = CreateController();
+        var order = SeedOrder(db, supplierId, "confirmed");
+        order.PaymentMethod = "paystack";
+        order.PaymentStatus = "paid";
+        order.PaymentProviderReference = "ref_123";
+        db.SaveChanges();
+
+        (await ctrl.UpdateStatus(order.Id, new UpdateStatusRequest("cancelled", "Out of stock"))).Should().BeOfType<OkObjectResult>();
+
+        var refreshed = await db.Orders.FindAsync(order.Id);
+        refreshed!.Status.Should().Be("cancelled");
+        refreshed.PaymentStatus.Should().Be(SpazaSure.OrderService.Services.CancelledCardOrders.RefundNeeded);
+    }
+
+    [Fact]
+    public async Task CancellingAnUnpaidCardOrder_NeedsNoRefund()
+    {
+        var (ctrl, db, supplierId) = CreateController();
+        var order = SeedOrder(db, supplierId, "pending");
+        order.PaymentMethod = "paystack";
+        order.PaymentStatus = "pending";
+        db.SaveChanges();
+
+        await ctrl.UpdateStatus(order.Id, new UpdateStatusRequest("cancelled", null));
+
+        (await db.Orders.FindAsync(order.Id))!.PaymentStatus.Should().Be("pending");
+    }
+
     [Theory]
     [InlineData("pickup", true)]    // the shop collects from the supplier, who hands it over
     [InlineData("standard", false)] // SpazaSure delivers, so SpazaSure marks it delivered

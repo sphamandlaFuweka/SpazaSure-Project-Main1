@@ -101,7 +101,7 @@ class _StatementSheetState extends State<_StatementSheet> {
       initialDateRange: DateTimeRange(start: _from, end: _to),
       helpText: 'Statement period',
     );
-    if (range != null) setState(() => _custom = range);
+    if (range != null && mounted) setState(() => _custom = range);
   }
 
   Future<void> _download() async {

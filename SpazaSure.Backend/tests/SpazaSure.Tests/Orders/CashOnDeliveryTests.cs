@@ -206,7 +206,8 @@ public class CashOnDeliveryTests
         (await admin.UpdateStatus(order.Id, new UpdateStatusRequest("cancelled", "Customer refund"))).Should().BeOfType<OkObjectResult>();
         var saved = await db.Orders.FindAsync(order.Id);
         saved!.Status.Should().Be("cancelled");
-        saved.PaymentStatus.Should().Be("paid");
+        // The supplier was already paid through the split, so an admin refunds the shop by hand
+        saved.PaymentStatus.Should().Be(SpazaSure.OrderService.Services.CancelledCardOrders.RefundNeeded);
         saved.PaidOutAt.Should().NotBeNull();
     }
 }

@@ -36,11 +36,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     });
     try {
       final orders = await OrderService.getOrders();
-      setState(() => _orders = orders);
+      if (mounted) setState(() => _orders = orders);
     } catch (e) {
-      setState(() => _error = 'Unable to load orders: $e');
+      if (mounted) setState(() => _error = 'Unable to load orders. $e');
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 

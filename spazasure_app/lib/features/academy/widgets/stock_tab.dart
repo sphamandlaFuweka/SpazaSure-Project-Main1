@@ -824,7 +824,7 @@ class _StockItemFormState extends State<StockItemForm> {
                 firstDate: DateTime.now().subtract(const Duration(days: 365)),
                 lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
               );
-              if (picked != null) setState(() => _expiry = picked);
+              if (picked != null && mounted) setState(() => _expiry = picked);
             },
           ),
           const SizedBox(height: 20),

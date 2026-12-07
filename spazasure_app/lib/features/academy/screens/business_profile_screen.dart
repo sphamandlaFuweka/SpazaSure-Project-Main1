@@ -212,7 +212,9 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                       firstDate: DateTime(1970),
                       lastDate: DateTime.now(),
                     );
-                    if (picked != null) setState(() => _started = picked);
+                    if (picked != null && mounted) {
+                      setState(() => _started = picked);
+                    }
                   },
                 ),
                 const SizedBox(height: 10),
