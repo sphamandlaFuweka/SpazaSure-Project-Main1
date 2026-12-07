@@ -2332,7 +2332,7 @@ CREATE TABLE IF NOT EXISTS residences (
     province character varying(80) NOT NULL,
     latitude double precision NOT NULL,
     longitude double precision NOT NULL,
-    delivery_day integer NOT NULL DEFAULT 5,
+    delivery_day integer DEFAULT 5,
     cutoff_hour integer NOT NULL DEFAULT 18,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamp with time zone NOT NULL DEFAULT NOW(),
@@ -2500,6 +2500,48 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS accept_late_alert_at timestamp with 
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261207042441_AddOrderAcceptReminders', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
+-- A residence may be active before a weekly delivery day has been arranged
+ALTER TABLE residences ALTER COLUMN delivery_day DROP NOT NULL;
+UPDATE platform_settings
+SET value = '500'
+WHERE key = 'student_min_order_amount' AND value = '150';
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261207204232_AllowUnscheduledResidenceDelivery', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
+-- Student requests for a weekly residence delivery day, reviewed by admins
+CREATE TABLE IF NOT EXISTS student_delivery_day_requests (
+    id uuid NOT NULL,
+    student_profile_id uuid NOT NULL,
+    residence_id uuid NOT NULL,
+    preferred_day integer NOT NULL,
+    status character varying(20) NOT NULL,
+    review_note character varying(500),
+    requested_at timestamp with time zone NOT NULL,
+    reviewed_at timestamp with time zone,
+    reviewed_by_user_id uuid,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_student_delivery_day_requests PRIMARY KEY (id),
+    CONSTRAINT fk_student_delivery_day_requests_residences_residence_id
+        FOREIGN KEY (residence_id) REFERENCES residences (id) ON DELETE CASCADE,
+    CONSTRAINT fk_student_delivery_day_requests_student_profiles_student_prof
+        FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id) ON DELETE CASCADE,
+    CONSTRAINT fk_student_delivery_day_requests_users_reviewed_by_user_id
+        FOREIGN KEY (reviewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_student_delivery_day_requests_residence_id_status_requested
+    ON student_delivery_day_requests (residence_id, status, requested_at);
+CREATE INDEX IF NOT EXISTS ix_student_delivery_day_requests_reviewed_by_user_id
+    ON student_delivery_day_requests (reviewed_by_user_id);
+CREATE INDEX IF NOT EXISTS ix_student_delivery_day_requests_student_profile_id_requested_
+    ON student_delivery_day_requests (student_profile_id, requested_at);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261207210056_AddStudentDeliveryDayRequests', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
 COMMIT;
