@@ -87,6 +87,15 @@ public class SmsBroadcastTests
     }
 
     [Fact]
+    public void BroadcastText_IsLimitedTo500Characters_IncludingOptOutFooter()
+    {
+        var text = SmsBroadcast.Compose("Order by Friday. " + new string('x', 600));
+
+        text.Length.Should().BeLessThanOrEqualTo(SmsNotifier.MaxLength);
+        text.Should().EndWith("...");
+    }
+
+    [Fact]
     public async Task Stop_TurnsMarketingOff_ForShopsAndCustomers()
     {
         var db = DbContextHelper.CreateInMemoryDb();

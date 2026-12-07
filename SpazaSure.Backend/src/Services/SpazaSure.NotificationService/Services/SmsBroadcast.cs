@@ -97,7 +97,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
         if (!Configured) return (null, "SMS isn't set up: add the SMSPortal client ID and API secret.");
         var text = ComposeText(message);
         if (text.Length > SmsNotifier.MaxLength)
-            return (null, $"The SMS is {text.Length} characters with the opt-out line; shorten it to {SmsNotifier.MaxLength} or less.");
+            return (null, $"The SMS is {text.Length} characters including the opt-out line; shorten it to {SmsNotifier.MaxLength} or less. Longer SMS may be billed as multiple segments.");
 
         List<SmsRecipient> recipients;
         using (var scope = scopes.CreateScope())

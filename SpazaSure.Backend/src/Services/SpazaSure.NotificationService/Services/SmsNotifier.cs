@@ -24,8 +24,8 @@ public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILo
         "account.verified",
     ];
 
-    /// <summary>One GSM-7 SMS holds 160 characters; anything outside that alphabet halves it.</summary>
-    public const int MaxLength = 160;
+    /// <summary>Maximum characters in a text. Longer messages may be billed as multiple SMS segments.</summary>
+    public const int MaxLength = 500;
 
     private const int PerPersonPerDay = 5;
 
@@ -85,7 +85,7 @@ public class SmsNotifier(IConfiguration config, IServiceScopeFactory scopes, ILo
         return candidates.Select(SaValidation.NormalizePhone).FirstOrDefault(p => p is not null);
     }
 
-    /// <summary>"SpazaSure: {title}. {message}", plain characters only, cut to one SMS.</summary>
+    /// <summary>"SpazaSure: {title}. {message}", plain characters only, limited to 500 characters.</summary>
     public static string Compose(string title, string message)
     {
         var text = $"SpazaSure: {Plain(title).TrimEnd('.', '!', ' ')}. {Plain(message)}";

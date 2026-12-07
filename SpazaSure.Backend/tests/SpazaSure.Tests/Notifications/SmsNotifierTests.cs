@@ -117,11 +117,11 @@ public class SmsNotifierTests
     }
 
     [Fact]
-    public void Text_IsOneSms_WithoutCharactersThatShrinkIt()
+    public void Text_IsLimitedTo500Characters_AndPlainCharacters()
     {
-        var text = SmsNotifier.Compose("Business verified ✓", "Your “business” check passed — " + new string('x', 300));
+        var text = SmsNotifier.Compose("Business verified ✓", "Your “business” check passed — " + new string('x', 600));
 
-        text.Length.Should().BeLessThanOrEqualTo(SmsNotifier.MaxLength);
+        text.Length.Should().Be(500);
         text.Should().StartWith("SpazaSure: Business verified. Your \"business\" check passed - ");
         text.Should().EndWith("...");
         text.Should().NotContain("✓");
