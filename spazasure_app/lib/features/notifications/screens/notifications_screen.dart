@@ -161,9 +161,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _updateBadge();
   }
 
-  /// A tap opens that notification on its own page: the full message and one button to
-  /// what it is about. Marking unread or deleting there updates this list.
+  /// A tap goes straight to what the notification is about (the order, the wallet, the deal),
+  /// where the person can act. Notifications with nothing to open show on their own page.
+  /// A long press shows the whole message.
   void _open(AppNotification notif) {
+    if (NotificationService.opensDirectly(notif.type)) {
+      if (!notif.isRead) _setRead(notif, true);
+      NotificationService.open(Navigator.of(context), notification: notif);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => NotificationDetailScreen(

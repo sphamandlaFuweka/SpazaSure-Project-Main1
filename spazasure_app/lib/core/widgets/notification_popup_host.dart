@@ -1,4 +1,3 @@
-import 'package:spazasure_app/features/notifications/screens/notification_detail_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -157,14 +156,17 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
     Future.delayed(const Duration(milliseconds: 350), _showNext);
   }
 
-  /// A tapped pop-up opens that notification on its own page (marked read there).
+  /// A tapped pop-up goes straight to what it is about (or its own page when there is
+  /// nothing to open), and counts as read.
   void _open(AppNotification n) {
     _dismiss();
-    widget.navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => NotificationDetailScreen(notification: n),
-      ),
-    );
+    final navigator = widget.navigatorKey.currentState;
+    if (navigator == null) return;
+    if (!n.isRead && NotificationService.opensDirectly(n.type)) {
+      final unread = NotificationPopupHost.unreadCount.value;
+      if (unread > 0) NotificationPopupHost.unreadCount.value = unread - 1;
+    }
+    NotificationService.open(navigator, notification: n);
   }
 
   /// A tapped phone notification opens that exact notification. Older pushes without an
@@ -177,15 +179,15 @@ class _NotificationPopupHostState extends State<NotificationPopupHost>
       _navigateFor(type, referenceId);
       return;
     }
-    widget.navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => NotificationDetailScreen(
-          notificationId: id,
-          fallbackType: type,
-          fallbackReferenceId: referenceId,
-        ),
-      ),
-    );
+    final navigator = widget.navigatorKey.currentState;
+    if (navigator == null) return;
+    // Straight to the order, wallet, deal or chat; announcements on their own page
+    NotificationService.open(
+      navigator,
+      notificationId: id,
+      type: type,
+      referenceId: referenceId,
+    ).then((_) => _check());
   }
 
   /// Opens what the notification is about; ones without a screen (account, system)

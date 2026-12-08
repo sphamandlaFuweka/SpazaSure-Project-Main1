@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:spazasure_app/features/customer/screens/customer_profile_screen.dart';
 import 'package:spazasure_app/features/customer/screens/customer_reports_screen.dart';
 import 'package:spazasure_app/features/customer/screens/student_screen.dart';
+import 'package:spazasure_app/features/notifications/screens/notification_detail_screen.dart';
 import 'package:spazasure_app/features/profile/screens/profile_screen.dart';
 import 'package:spazasure_app/services/auth_service.dart';
 
@@ -17,12 +18,23 @@ class NotificationService {
     String? orderId,
   ) async {
     if (orderId != null && orderId.isNotEmpty) {
+      // A spinner while the order loads, so the tap clearly did something
+      showDialog<void>(
+        context: navigator.context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+      Order? order;
       try {
-        final order = await OrderService.getOrder(orderId);
-        navigator.pushNamed('/order-detail', arguments: order);
-        return;
+        order = await OrderService.getOrder(orderId);
       } catch (_) {
         // Deleted, or not this shop's order: show the list instead
+      } finally {
+        navigator.pop();
+      }
+      if (order != null) {
+        navigator.pushNamed('/order-detail', arguments: order);
+        return;
       }
     }
     navigator.pushNamed('/orders');
@@ -30,6 +42,53 @@ class NotificationService {
 
   /// Screens notifications without an order or chat open, by type.
   static const _routes = {'wallet': '/wallet', 'compliance': '/compliance'};
+
+  /// Kinds that open straight on the screen where the person acts (the order, the wallet, the
+  /// deal, the chat). Others, such as announcements and account notices, open on their own page
+  /// so the whole message can be read.
+  static const _direct = {
+    'order',
+    'delivery',
+    'chat',
+    'wallet',
+    'payout',
+    'group_buy',
+    'compliance',
+    'report',
+  };
+
+  static bool opensDirectly(String type) => _direct.contains(type);
+
+  /// What happens when someone taps a notification anywhere (inbox, pop-up, phone): it is
+  /// marked read and opens straight on what it is about, or on its own page when there is
+  /// nothing to open. [notification] or [notificationId] (a phone notification) is required.
+  static Future<void> open(
+    NavigatorState navigator, {
+    AppNotification? notification,
+    String? notificationId,
+    String? type,
+    String? referenceId,
+  }) async {
+    final id = notification?.id ?? notificationId;
+    final kind = notification?.type ?? type ?? 'system';
+    final reference = notification?.referenceId ?? referenceId;
+    if (opensDirectly(kind)) {
+      if (id != null && id.isNotEmpty && notification?.isRead != true) {
+        markAsRead(id);
+      }
+      if (await openTarget(navigator, kind, reference)) return;
+    }
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailScreen(
+          notification: notification,
+          notificationId: notification == null ? notificationId : null,
+          fallbackType: type,
+          fallbackReferenceId: referenceId,
+        ),
+      ),
+    );
+  }
 
   /// Whether a notification of this type has a screen to open.
   static bool canOpen(String type) =>
