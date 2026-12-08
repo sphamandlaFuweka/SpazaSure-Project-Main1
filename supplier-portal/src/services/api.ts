@@ -777,8 +777,11 @@ export const adminSmsApi = {
   preview: (audiences: string[], message: string) =>
     api.get('/admin/sms-broadcast', { params: { audiences: audiences.join(','), message } })
       .then((r) => unwrap<SmsBroadcastPreview>(r)),
-  send: (audiences: string[], message: string) =>
-    api.post('/admin/sms-broadcast', { audiences, message }).then((r) => r.data as { message?: string }),
+  send: (audiences: string[], message: string, waitlistIds?: string[]) =>
+    api.post('/admin/sms-broadcast', { audiences, message, waitlistIds }).then((r) => r.data as { message?: string }),
+  /** Preview for waitlist people an admin ticked */
+  previewPicked: (waitlistIds: string[], message: string) =>
+    api.post('/admin/sms-broadcast/preview', { audiences: [], message, waitlistIds }).then((r) => unwrap<SmsBroadcastPreview>(r)),
 };
 
 /** Saves data as a .json file in the browser. */

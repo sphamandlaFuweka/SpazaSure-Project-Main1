@@ -111,10 +111,24 @@ export function ContactButtons({ w }: { w: WaitlistSignup }) {
 
 type Channel = 'sms' | 'email' | 'whatsapp';
 
-/** Message a whole group of the waitlist ("As a"): SMS through SpazaSure, email from your mail app, or WhatsApp one by one. */
-export function GroupMessageDialog({ initialInterest, onClose }: { initialInterest: string; onClose: () => void }) {
-  const [interest, setInterest] = useState(initialInterest);
-  const [purpose, setPurpose] = useState<Purpose>(defaultPurpose(initialInterest));
+/** What a set of people have in common ("supplier"), or "" when they're mixed. */
+const commonInterest = (list: WaitlistSignup[]) =>
+  list.length > 0 && list.every((p) => p.interest === list[0].interest) ? list[0].interest : '';
+
+/**
+ * Message a whole group of the waitlist ("As a"), or the people an admin ticked ([selected]):
+ * SMS through SpazaSure, email from your mail app, or WhatsApp one by one.
+ */
+export function GroupMessageDialog({ initialInterest, selected, onClose, onSent }: {
+  initialInterest: string;
+  selected?: WaitlistSignup[];
+  onClose: () => void;
+  onSent?: () => void;
+}) {
+  const picked = selected && selected.length > 0 ? selected : null;
+  const startInterest = picked ? commonInterest(picked) : initialInterest;
+  const [interest, setInterest] = useState(startInterest);
+  const [purpose, setPurpose] = useState<Purpose>(defaultPurpose(startInterest));
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [channel, setChannel] = useState<Channel>('sms');
@@ -130,8 +144,9 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
     setBody(t.body);
   }, [purpose, interest]);
 
-  // Everyone in the group (all pages)
+  // Everyone in the group (all pages), or just the ticked people
   useEffect(() => {
+    if (picked) { setPeople(picked); return; }
     let cancelled = false;
     setPeople(null);
     (async () => {
@@ -144,7 +159,7 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
       if (!cancelled) setPeople(all);
     })().catch((err) => toast.error(apiErrorMessage(err, 'Could not load the group')));
     return () => { cancelled = true; };
-  }, [interest]);
+  }, [interest, picked]);
 
   const audiences = useMemo(() => [interest ? `waitlist:${interest}` : 'waitlist'], [interest]);
 
@@ -152,10 +167,11 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
   useEffect(() => {
     if (channel !== 'sms') return;
     const t = window.setTimeout(() => {
-      adminSmsApi.preview(audiences, forSms(body)).then(setSms).catch(() => setSms(null));
+      (picked ? adminSmsApi.previewPicked(picked.map((p) => p.id), forSms(body)) : adminSmsApi.preview(audiences, forSms(body)))
+        .then(setSms).catch(() => setSms(null));
     }, 400);
     return () => window.clearTimeout(t);
-  }, [channel, audiences, body]);
+  }, [channel, audiences, body, picked]);
 
   const emails = (people ?? []).filter((p) => p.email && !p.unsubscribedAt).map((p) => p.email);
   const whatsappPeople = (people ?? []).filter((p) => whatsappNumber(p.phone));
@@ -165,8 +181,11 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
     if (!window.confirm(`Send this SMS to ${sms.recipients} ${sms.recipients === 1 ? 'person' : 'people'}?`)) return;
     setSending(true);
     try {
-      const res = await adminSmsApi.send(audiences, forSms(body));
+      const res = picked
+        ? await adminSmsApi.send([], forSms(body), picked.map((p) => p.id))
+        : await adminSmsApi.send(audiences, forSms(body));
       toast.success(res.message ?? 'Sending');
+      onSent?.();
       onClose();
     } catch (err) {
       toast.error(apiErrorMessage(err, 'The SMS could not be sent'));
@@ -192,17 +211,28 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="card w-full max-w-2xl p-6 my-8 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-black text-gray-900">Message a group</h2>
+          <h2 className="text-lg font-black text-gray-900">
+            {picked ? `Message ${picked.length} selected ${picked.length === 1 ? 'person' : 'people'}` : 'Message a group'}
+          </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100"><X size={18} /></button>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">Who</span>
-            <select className="select" value={interest} onChange={(e) => { setInterest(e.target.value); setPurpose(defaultPurpose(e.target.value)); }}>
-              {Object.entries(groupLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
+          {picked ? (
+            <div className="block">
+              <span className="label">Who</span>
+              <p className="input bg-gray-50">
+                {picked.length} selected{interest ? ` · ${groupLabels[interest]}` : ' · mixed'}
+              </p>
+            </div>
+          ) : (
+            <label className="block">
+              <span className="label">Who</span>
+              <select className="select" value={interest} onChange={(e) => { setInterest(e.target.value); setPurpose(defaultPurpose(e.target.value)); }}>
+                {Object.entries(groupLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+          )}
           <label className="block">
             <span className="label">What for</span>
             <select className="select" value={purpose} onChange={(e) => setPurpose(e.target.value as Purpose)}>
@@ -256,7 +286,7 @@ export function GroupMessageDialog({ initialInterest, onClose }: { initialIntere
           </div>
         ) : channel === 'email' ? (
           <div className="space-y-3">
-            <p className="text-sm text-gray-700"><span className="font-bold">{emails.length}</span> email {emails.length === 1 ? 'address' : 'addresses'} in this group (people who left the list are skipped).</p>
+            <p className="text-sm text-gray-700"><span className="font-bold">{emails.length}</span> email {emails.length === 1 ? 'address' : 'addresses'} {picked ? 'selected' : 'in this group'} (people who left the list are skipped).</p>
             <p className="text-xs text-gray-400">This opens your own email with everyone in BCC, so nobody sees the others&apos; addresses. {'{name}'} becomes &quot;there&quot; in a group email.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={copyEmails} disabled={emails.length === 0}>

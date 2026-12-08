@@ -11,7 +11,8 @@ using SpazaSure.Shared.Models;
 
 namespace SpazaSure.NotificationService.Controllers;
 
-public record SmsBroadcastRequest(List<string>? Audiences, string? Message);
+/// <param name="WaitlistIds">Specific waitlist people an admin ticked; used instead of the audiences.</param>
+public record SmsBroadcastRequest(List<string>? Audiences, string? Message, List<Guid>? WaitlistIds = null);
 
 /// <summary>Admin announcement SMS to people who agreed to marketing.</summary>
 [ApiController]
@@ -21,10 +22,11 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
 {
     /// <summary>How many people would get it, the final text, and the last broadcast's progress.</summary>
     [HttpGet]
-    public async Task<IActionResult> Preview([FromQuery] string? audiences, [FromQuery] string? message, CancellationToken ct)
+    public async Task<IActionResult> Preview([FromQuery] string? audiences, [FromQuery] string? message,
+        [FromQuery] string? waitlistIds, CancellationToken ct)
     {
         var groups = Groups(audiences?.Split(','));
-        var recipients = await SmsBroadcast.RecipientsAsync(db, groups, ct);
+        var recipients = await SmsBroadcast.RecipientsAsync(db, groups, Ids(waitlistIds?.Split(',')), ct);
         var text = string.IsNullOrWhiteSpace(message) ? null : broadcast.ComposeText(message);
         return Ok(ApiResponse<object>.Ok(new
         {
@@ -38,26 +40,41 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
         }));
     }
 
+    /// <summary>The same preview for ticked waitlist people (too many ids for a web address).</summary>
+    [HttpPost("preview")]
+    public Task<IActionResult> PreviewPicked([FromBody] SmsBroadcastRequest req, CancellationToken ct) =>
+        Preview(string.Join(',', req.Audiences ?? []), req.Message,
+            string.Join(',', req.WaitlistIds?.Select(g => g.ToString()) ?? []), ct);
+
     [HttpPost]
     public async Task<IActionResult> Send([FromBody] SmsBroadcastRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Message)) return BadRequest(ApiResponse.Fail("Write the message first."));
         var groups = Groups(req.Audiences);
-        if (groups.Count == 0) return BadRequest(ApiResponse.Fail("Choose at least one audience."));
+        var picked = Ids(req.WaitlistIds?.Select(g => g.ToString()));
+        if (groups.Count == 0 && picked is null) return BadRequest(ApiResponse.Fail("Choose at least one audience."));
 
         var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var admin = Guid.TryParse(adminId, out var id)
             ? await db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.DisplayName ?? u.Email).FirstOrDefaultAsync(ct)
             : null;
-        var (queued, error) = await broadcast.StartAsync(groups, req.Message, admin ?? "an admin", ct);
+        var (queued, error) = await broadcast.StartAsync(groups, req.Message, admin ?? "an admin", ct, picked);
         if (error is not null) return BadRequest(ApiResponse.Fail(error));
 
         db.AuthAuditLogs.Add(new SpazaSure.Infrastructure.Entities.AuthAuditLog
         {
-            UserId = id, Event = $"sms_broadcast:{string.Join('+', groups)}:{queued}",
+            UserId = id, Event = $"sms_broadcast:{(picked is null ? string.Join('+', groups) : "selected")}:{queued}",
         });
         await db.SaveChangesAsync(ct);
         return Ok(ApiResponse<object>.Ok(new { queued }, $"Sending to {queued} people. This page shows the progress."));
+    }
+
+    /// <summary>The ticked waitlist people (at most 1,000), or null when none were picked.</summary>
+    private static List<Guid>? Ids(IEnumerable<string>? raw)
+    {
+        var ids = (raw ?? []).Select(v => Guid.TryParse(v.Trim(), out var g) ? g : Guid.Empty)
+            .Where(g => g != Guid.Empty).Distinct().Take(1000).ToList();
+        return ids.Count == 0 ? null : ids;
     }
 
     private static List<string> Groups(IEnumerable<string>? requested) =>

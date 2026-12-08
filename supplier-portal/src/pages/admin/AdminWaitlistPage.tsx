@@ -18,6 +18,23 @@ export default function AdminWaitlistPage() {
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
   const [messaging, setMessaging] = useState(false);
+  // Ticked people, kept across pages and filters until cleared
+  const [selected, setSelected] = useState<Map<string, WaitlistSignup>>(new Map());
+  const [messageSelected, setMessageSelected] = useState(false);
+
+  const toggle = (w: WaitlistSignup) => setSelected((prev) => {
+    const next = new Map(prev);
+    if (next.has(w.id)) next.delete(w.id); else next.set(w.id, w);
+    return next;
+  });
+  const pageItems = data?.items ?? [];
+  const allOnPage = pageItems.length > 0 && pageItems.every((w) => selected.has(w.id));
+  const togglePage = () => setSelected((prev) => {
+    const next = new Map(prev);
+    if (allOnPage) pageItems.forEach((w) => next.delete(w.id));
+    else pageItems.forEach((w) => next.set(w.id, w));
+    return next;
+  });
 
   const filters = {
     interest: interest || undefined,
@@ -104,6 +121,18 @@ export default function AdminWaitlistPage() {
         </select>
       </div>
 
+      {selected.size > 0 && (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-blue-light bg-white px-4 py-3 shadow-card">
+          <span className="text-sm font-bold text-gray-900">{selected.size} selected</span>
+          <button className="btn-primary flex items-center gap-2" onClick={() => setMessageSelected(true)}>
+            <Send size={15} /> Message selected
+          </button>
+          <button className="text-sm font-semibold text-gray-500 hover:text-gray-800" onClick={() => setSelected(new Map())}>
+            Clear selection
+          </button>
+        </div>
+      )}
+
       {loading && !data ? (
         <div className="flex justify-center py-16"><Spinner /></div>
       ) : !data || data.items.length === 0 ? (
@@ -115,6 +144,9 @@ export default function AdminWaitlistPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-gray-500 border-b border-gray-100">
+                <th className="p-3 w-8">
+                  <input type="checkbox" aria-label="Select everyone on this page" checked={allOnPage} onChange={togglePage} />
+                </th>
                 <th className="p-3">Email</th>
                 <th className="p-3">Name & phone</th>
                 <th className="p-3">As a</th>
@@ -126,7 +158,10 @@ export default function AdminWaitlistPage() {
             </thead>
             <tbody>
               {data.items.map((w) => (
-                <tr key={w.id} className="border-b border-gray-50 last:border-0">
+                <tr key={w.id} className={`border-b border-gray-50 last:border-0 ${selected.has(w.id) ? 'bg-brand-blue-light/40' : ''}`}>
+                  <td className="p-3">
+                    <input type="checkbox" aria-label={`Select ${w.email}`} checked={selected.has(w.id)} onChange={() => toggle(w)} />
+                  </td>
                   <td className="p-3 font-semibold text-gray-900 break-all">{w.email}</td>
                   <td className="p-3 text-gray-600">
                     {[w.name, w.phone].filter(Boolean).join(' · ') || '–'}
@@ -179,6 +214,10 @@ export default function AdminWaitlistPage() {
         </div>
       )}
       {messaging && <GroupMessageDialog initialInterest={interest} onClose={() => setMessaging(false)} />}
+      {messageSelected && (
+        <GroupMessageDialog initialInterest="" selected={[...selected.values()]}
+          onClose={() => setMessageSelected(false)} onSent={() => setSelected(new Map())} />
+      )}
     </div>
   );
 }

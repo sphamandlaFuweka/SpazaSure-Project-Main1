@@ -189,4 +189,24 @@ public class SmsBroadcastTests
         SmsBroadcast.IsAudience("waitlist:").Should().BeFalse();
         SmsBroadcast.IsAudience("everyone").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task TickedWaitlistPeople_GetTheSms_OnlyIfTheyAgreed()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        WaitlistSignup Signup(string phone, bool consent = true) => new()
+        {
+            Email = $"{Guid.NewGuid():N}@t.com", Phone = phone, Interest = "supplier", MarketingConsent = consent,
+            Source = WaitlistSignup.WebsiteContactSource,
+        };
+        var a = Signup("0821120001");
+        var b = Signup("0821120002", consent: false);
+        var c = Signup("0821120003");
+        db.WaitlistSignups.AddRange(a, b, c);
+        await db.SaveChangesAsync();
+
+        var picked = await SmsBroadcast.RecipientsAsync(db, [], [a.Id, b.Id]);
+
+        picked.Should().ContainSingle().Which.RecipientId.Should().Be(a.Id);
+    }
 }

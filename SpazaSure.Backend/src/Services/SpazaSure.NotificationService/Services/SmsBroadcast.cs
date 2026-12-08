@@ -92,10 +92,30 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     private const string LegacyAppOptOutFooter = "Opt out: SpazaSure app > Profile > Notifications.";
 
     /// <summary>Everyone in the chosen groups who agreed to marketing, one entry per phone number.</summary>
-    public static async Task<List<SmsRecipient>> RecipientsAsync(SpazaSureDbContext db, IEnumerable<string> audiences, CancellationToken ct = default)
+    public static async Task<List<SmsRecipient>> RecipientsAsync(SpazaSureDbContext db, IEnumerable<string> audiences, CancellationToken ct = default) =>
+        await RecipientsAsync(db, audiences, null, ct);
+
+    /// <summary>
+    /// As above, or, when <paramref name="waitlistIds"/> is given, only those waitlist people (picked
+    /// by an admin) who agreed to marketing SMS.
+    /// </summary>
+    public static async Task<List<SmsRecipient>> RecipientsAsync(
+        SpazaSureDbContext db, IEnumerable<string> audiences, IReadOnlyCollection<Guid>? waitlistIds, CancellationToken ct = default)
     {
-        var wanted = audiences.Select(a => a.Trim().ToLowerInvariant()).ToHashSet();
         var found = new List<SmsRecipient>();
+        if (waitlistIds is { Count: > 0 })
+        {
+            var picked = await db.WaitlistSignups.AsNoTracking()
+                .Where(w => waitlistIds.Contains(w.Id) && w.MarketingConsent && w.Phone != null && w.Source == WaitlistSignup.WebsiteContactSource)
+                .Select(w => new { w.Id, w.Phone })
+                .ToListAsync(ct);
+            foreach (var p in picked)
+                if (SaValidation.NormalizePhone(p.Phone) is { } phone)
+                    found.Add(new(p.Id, phone, "waitlist:selected"));
+            return found.DistinctBy(r => r.Phone).ToList();
+        }
+
+        var wanted = audiences.Select(a => a.Trim().ToLowerInvariant()).ToHashSet();
         var inactive = new[] { "suspended", "deleted" };
 
         if (wanted.Contains("shops"))
@@ -143,7 +163,8 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     public static bool ShopAgreedToMarketing(string? registrationDetails) => MarketingConsent.ShopAgreed(registrationDetails);
 
     /// <summary>Starts sending in the background. Returns null with a reason when it can't start.</summary>
-    public async Task<(int? Queued, string? Error)> StartAsync(IReadOnlyList<string> audiences, string message, string startedBy, CancellationToken ct)
+    public async Task<(int? Queued, string? Error)> StartAsync(
+        IReadOnlyList<string> audiences, string message, string startedBy, CancellationToken ct, IReadOnlyCollection<Guid>? waitlistIds = null)
     {
         if (!Configured) return (null, "SMS isn't set up: add the SMSPortal client ID and API secret.");
         var text = ComposeText(message);
@@ -152,7 +173,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
 
         List<SmsRecipient> recipients;
         using (var scope = scopes.CreateScope())
-            recipients = await RecipientsAsync(scope.ServiceProvider.GetRequiredService<SpazaSureDbContext>(), audiences, ct);
+            recipients = await RecipientsAsync(scope.ServiceProvider.GetRequiredService<SpazaSureDbContext>(), audiences, waitlistIds, ct);
         if (recipients.Count == 0) return (null, "Nobody in these groups has agreed to receive marketing SMS.");
         if (recipients.Count > MaxRecipients)
             return (null, $"That is {recipients.Count} people, more than the limit of {MaxRecipients} per broadcast.");
