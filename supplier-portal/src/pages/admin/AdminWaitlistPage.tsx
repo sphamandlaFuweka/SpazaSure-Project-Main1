@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ListPlus, Download, Trash2, CheckCircle2, Clock } from 'lucide-react';
+import { ListPlus, Download, Trash2, CheckCircle2, Clock, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import { adminWaitlistApi, apiErrorMessage, type WaitlistPage, type WaitlistSignup } from '../../services/api';
 import { Spinner } from '../../components/ui';
-
-const interestLabels: Record<string, string> = {
-  customer: 'Shopper',
-  spaza_owner: 'Spaza shop',
-  supplier: 'Supplier',
-  investor_partner: 'Investor / partner',
-  government_ngo: 'Government / NGO',
-};
+import { ContactButtons, GroupMessageDialog, interestLabels } from './WaitlistMessaging';
 
 /**
  * People who joined the waitlist on the SpazaSure website. Each gets a confirmation email; only
@@ -24,6 +17,7 @@ export default function AdminWaitlistPage() {
   const [confirmed, setConfirmed] = useState<'' | 'yes' | 'no'>('');
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [messaging, setMessaging] = useState(false);
 
   const filters = {
     interest: interest || undefined,
@@ -76,6 +70,9 @@ export default function AdminWaitlistPage() {
           <h1 className="text-xl font-black text-gray-900 tracking-tight">Waitlist</h1>
           <p className="text-sm text-gray-400 font-medium">Website sign-ups and interest-form submissions</p>
         </div>
+        <button className="btn-primary flex items-center gap-2" onClick={() => setMessaging(true)}>
+          <Send size={16} /> Message a group
+        </button>
         <button className="btn-secondary flex items-center gap-2" disabled={exporting} onClick={exportCsv}>
           <Download size={16} /> Export CSV
         </button>
@@ -160,10 +157,13 @@ export default function AdminWaitlistPage() {
                     )}
                     {w.marketingConsent && <span className="block text-[11px] text-gray-400">SMS marketing opted in</span>}
                   </td>
-                  <td className="p-3 text-right">
-                    <button className="btn-icon" title="Remove from the waitlist" onClick={() => remove(w)}>
-                      <Trash2 size={16} className="text-gray-400" />
-                    </button>
+                  <td className="p-3">
+                    <div className="flex items-center justify-end gap-0.5">
+                      <ContactButtons w={w} />
+                      <button className="btn-icon" title="Remove from the waitlist" onClick={() => remove(w)}>
+                        <Trash2 size={16} className="text-gray-400" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -178,6 +178,7 @@ export default function AdminWaitlistPage() {
           )}
         </div>
       )}
+      {messaging && <GroupMessageDialog initialInterest={interest} onClose={() => setMessaging(false)} />}
     </div>
   );
 }

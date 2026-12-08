@@ -166,4 +166,27 @@ public class SmsBroadcastTests
         db.AuthAuditLogs.Where(l => l.UserId == shop.UserId).Select(l => l.Event).ToList()
             .Should().HaveCount(2).And.Contain(e => e.StartsWith("consent_marketing:")).And.Contain("consent_marketing_withdrawn:app_settings");
     }
+
+    [Fact]
+    public async Task Waitlist_CanBeTextedByWhatPeopleSignedUpAs()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        WaitlistSignup Signup(string interest, string phone, bool consent = true) => new()
+        {
+            Email = $"{Guid.NewGuid():N}@t.com", Phone = phone, Interest = interest, MarketingConsent = consent,
+            Source = WaitlistSignup.WebsiteContactSource,
+        };
+        db.WaitlistSignups.AddRange(
+            Signup("supplier", "0821110001"), Signup("supplier", "0821110002"),
+            Signup("spaza_owner", "0821110003"), Signup("supplier", "0821110004", consent: false));
+        await db.SaveChangesAsync();
+
+        (await SmsBroadcast.RecipientsAsync(db, ["waitlist:supplier"])).Should().HaveCount(2)
+            .And.OnlyContain(r => r.Audience == "waitlist:supplier");
+        (await SmsBroadcast.RecipientsAsync(db, ["waitlist:spaza_owner"])).Should().ContainSingle();
+        (await SmsBroadcast.RecipientsAsync(db, ["waitlist"])).Should().HaveCount(3);
+        SmsBroadcast.IsAudience("waitlist:supplier").Should().BeTrue();
+        SmsBroadcast.IsAudience("waitlist:").Should().BeFalse();
+        SmsBroadcast.IsAudience("everyone").Should().BeFalse();
+    }
 }

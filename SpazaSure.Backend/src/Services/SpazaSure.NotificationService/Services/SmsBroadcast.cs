@@ -23,6 +23,14 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
     public const string Prefix = "SpazaSure:";
     public static readonly string[] Audiences = ["shops", "customers", "waitlist"];
 
+    /// <summary>
+    /// A known audience: the groups above, or part of the waitlist by what people signed up as,
+    /// e.g. "waitlist:supplier" (see WaitlistController.Interests).
+    /// </summary>
+    public static bool IsAudience(string audience) =>
+        Audiences.Contains(audience) ||
+        (audience.StartsWith("waitlist:", StringComparison.Ordinal) && audience.Length > "waitlist:".Length && audience.Length <= 40);
+
     private readonly object _lock = new();
     private SmsBroadcastRun? _last;
 
@@ -114,15 +122,18 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
                     found.Add(new(c.Id, phone, "customers"));
         }
 
-        if (wanted.Contains("waitlist"))
+        // The whole waitlist, or only people who signed up as a particular kind ("waitlist:supplier")
+        var interests = wanted.Where(a => a.StartsWith("waitlist:", StringComparison.Ordinal)).Select(a => a[9..]).ToList();
+        if (wanted.Contains("waitlist") || interests.Count > 0)
         {
             var signups = await db.WaitlistSignups.AsNoTracking()
                 .Where(w => w.MarketingConsent && w.Phone != null && w.Source == WaitlistSignup.WebsiteContactSource)
-                .Select(w => new { w.Id, w.Phone })
+                .Where(w => wanted.Contains("waitlist") || interests.Contains(w.Interest))
+                .Select(w => new { w.Id, w.Phone, w.Interest })
                 .ToListAsync(ct);
             foreach (var signup in signups)
                 if (SaValidation.NormalizePhone(signup.Phone) is { } phone)
-                    found.Add(new(signup.Id, phone, "waitlist"));
+                    found.Add(new(signup.Id, phone, wanted.Contains("waitlist") ? "waitlist" : "waitlist:" + signup.Interest));
         }
 
         return found.DistinctBy(r => r.Phone).ToList();

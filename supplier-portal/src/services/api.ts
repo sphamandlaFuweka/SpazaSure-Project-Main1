@@ -614,7 +614,7 @@ export interface WaitlistPage {
 }
 
 export const adminWaitlistApi = {
-  list: (params: { interest?: string; confirmed?: boolean; page?: number }) =>
+  list: (params: { interest?: string; confirmed?: boolean; page?: number; pageSize?: number }) =>
     api.get('/admin/waitlist', { params }).then((r) => unwrap<WaitlistPage>(r)),
   /** Downloads the list as a CSV spreadsheet. */
   exportCsv: async (params: { interest?: string; confirmed?: boolean }) => {

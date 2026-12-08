@@ -61,7 +61,7 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
     }
 
     private static List<string> Groups(IEnumerable<string>? requested) =>
-        (requested ?? []).Select(a => a.Trim().ToLowerInvariant()).Where(SmsBroadcast.Audiences.Contains).Distinct().ToList();
+        (requested ?? []).Select(a => a.Trim().ToLowerInvariant()).Where(SmsBroadcast.IsAudience).Distinct().ToList();
 }
 
 /// <summary>
