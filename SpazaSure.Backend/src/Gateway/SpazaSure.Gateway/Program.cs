@@ -59,6 +59,9 @@ builder.Services.AddRateLimiter(o =>
         if (path.StartsWithSegments("/api/public/waitlist"))
             return RateLimitPartition.GetFixedWindowLimiter("waitlist:" + ip, _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 });
+        if (path.StartsWithSegments("/api/sms/opt-out/public"))
+            return RateLimitPartition.GetFixedWindowLimiter("sms-opt-out:" + ip, _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 });
 
         if (IsAuthPath(path, "/login", "/register"))
             return RateLimitPartition.GetFixedWindowLimiter("auth:" + ip, _ => new FixedWindowRateLimiterOptions

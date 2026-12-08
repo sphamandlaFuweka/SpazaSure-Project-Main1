@@ -4816,6 +4816,11 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<string>("FormDetailsJson")
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("form_details_json");
+
                     b.Property<string>("Interest")
                         .IsRequired()
                         .HasMaxLength(20)

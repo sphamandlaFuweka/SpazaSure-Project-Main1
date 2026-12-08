@@ -783,6 +783,7 @@ public class SpazaSureDbContext(DbContextOptions<SpazaSureDbContext> options) : 
             e.Property(w => w.Interest).HasMaxLength(20);
             e.Property(w => w.Area).HasMaxLength(120);
             e.Property(w => w.Source).HasMaxLength(80);
+            e.Property(w => w.FormDetailsJson).HasMaxLength(16000);
             e.Property(w => w.IpAddress).HasMaxLength(64);
         });
 

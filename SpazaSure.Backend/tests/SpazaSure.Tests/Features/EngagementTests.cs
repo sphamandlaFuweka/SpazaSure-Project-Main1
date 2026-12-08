@@ -395,6 +395,46 @@ public class FeedbackAndWaitlistTests
         db.WaitlistSignups.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task WebsiteInterest_StoresAllDetailsAndOnlyAddsAdultsWhoOptedInToSms()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var ctrl = new WaitlistController(db) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
+
+        var adult = await ctrl.SaveWebsiteInterest(new(
+            "Sipho", "Dlamini", "18-24", "Prefer not to say", "Sipho's Shop",
+            "082 123 4567", "082 765 4321", "Sipho@Example.com", "Spaza shop owner",
+            "Yes", "Umlazi", "Please call after 3pm", true, null), default);
+        var minor = await ctrl.SaveWebsiteInterest(new(
+            "Lindi", "Zulu", "Under 18", "Female", null,
+            "082 123 4568", null, "lindi@example.com", "Investor / partner",
+            "No", "Soweto", null, true, null), default);
+
+        adult.Should().BeOfType<OkObjectResult>();
+        minor.Should().BeOfType<OkObjectResult>();
+        var savedAdult = db.WaitlistSignups.Single(w => w.Email == "sipho@example.com");
+        savedAdult.Should().Match<WaitlistSignup>(w => w.Name == "Sipho Dlamini"
+            && w.Phone == "+27821234567" && w.Interest == "spaza_owner"
+            && w.Area == "Umlazi" && w.Source == WaitlistSignup.WebsiteContactSource && w.MarketingConsent);
+        using var formDetails = System.Text.Json.JsonDocument.Parse(savedAdult.FormDetailsJson!);
+        formDetails.RootElement.GetProperty("businessName").GetString().Should().Be("Sipho's Shop");
+        formDetails.RootElement.GetProperty("comments").GetString().Should().Be("Please call after 3pm");
+        db.WaitlistSignups.Single(w => w.Email == "lindi@example.com").MarketingConsent.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WebsiteInterest_RejectsInvalidPhonesAndUserTypes()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var ctrl = new WaitlistController(db) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
+        var request = new WaitlistController.WebsiteInterestRequest(
+            "Sipho", "Dlamini", "18-24", "Other", null,
+            "123", null, "sipho@example.com", "Spaza shop owner", "Yes", "Umlazi", null, false, null);
+
+        (await ctrl.SaveWebsiteInterest(request, default)).Should().BeOfType<BadRequestObjectResult>();
+        db.WaitlistSignups.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("=HYPERLINK(\"x\")", "\"'=HYPERLINK(\"\"x\"\")\"")]
     [InlineData("Soweto, Gauteng", "\"Soweto, Gauteng\"")]

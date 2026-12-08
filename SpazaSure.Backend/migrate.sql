@@ -1982,6 +1982,7 @@ CREATE TABLE IF NOT EXISTS waitlist_signups (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone
 );
+ALTER TABLE waitlist_signups ADD COLUMN IF NOT EXISTS form_details_json varchar(16000);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_waitlist_signups_email ON waitlist_signups(email);
 CREATE INDEX IF NOT EXISTS ix_waitlist_signups_created_at ON waitlist_signups(created_at);
 
@@ -2542,6 +2543,10 @@ CREATE INDEX IF NOT EXISTS ix_student_delivery_day_requests_student_profile_id_r
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261207210056_AddStudentDeliveryDayRequests', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261208122023_AddWaitlistFormDetails', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
 COMMIT;

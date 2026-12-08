@@ -590,9 +590,10 @@ export interface WaitlistSignup {
   email: string;
   name: string | null;
   phone: string | null;
-  interest: 'customer' | 'spaza_owner' | 'supplier';
+  interest: 'customer' | 'spaza_owner' | 'supplier' | 'investor_partner' | 'government_ngo';
   area: string | null;
   source: string | null;
+  formDetailsJson: string | null;
   marketingConsent: boolean;
   createdAt: string;
   confirmedAt: string | null;

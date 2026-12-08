@@ -96,7 +96,7 @@ public class SmsPortalSmsSenderTests
         SmsProviders.IsConfigured(both).Should().BeTrue();
         // A STOP reply can't reach us through SMSPortal: the app opt-out line is used
         SmsProviders.CanReply(both).Should().BeFalse();
-        SmsBroadcast.Compose("Order by Friday!", SmsProviders.CanReply(both)).Should().EndWith(SmsBroadcast.AppOptOutFooter);
+        SmsBroadcast.Compose("Order by Friday!", SmsProviders.CanReply(both)).Should().EndWith(SmsBroadcast.PublicOptOutFooter);
 
         var onlyAfricasTalking = ConfigHelper.Build(new Dictionary<string, string?>
         {

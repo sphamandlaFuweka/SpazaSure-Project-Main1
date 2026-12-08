@@ -6,13 +6,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.Infrastructure.Data;
 using SpazaSure.NotificationService.Services;
+using SpazaSure.Shared.Helpers;
 using SpazaSure.Shared.Models;
 
 namespace SpazaSure.NotificationService.Controllers;
 
 public record SmsBroadcastRequest(List<string>? Audiences, string? Message);
 
-/// <summary>Admin announcement SMS to shop owners and customers who agreed to marketing.</summary>
+/// <summary>Admin announcement SMS to people who agreed to marketing.</summary>
 [ApiController]
 [Route("api/admin/sms-broadcast")]
 [Authorize(Roles = "admin")]
@@ -42,7 +43,7 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
     {
         if (string.IsNullOrWhiteSpace(req.Message)) return BadRequest(ApiResponse.Fail("Write the message first."));
         var groups = Groups(req.Audiences);
-        if (groups.Count == 0) return BadRequest(ApiResponse.Fail("Choose shop owners, customers or both."));
+        if (groups.Count == 0) return BadRequest(ApiResponse.Fail("Choose at least one audience."));
 
         var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var admin = Guid.TryParse(adminId, out var id)
@@ -71,6 +72,9 @@ public class SmsBroadcastController(SpazaSureDbContext db, SmsBroadcast broadcas
 [Route("api/sms/opt-out")]
 public class SmsOptOutController(SpazaSureDbContext db, IConfiguration config, ILogger<SmsOptOutController> logger) : ControllerBase
 {
+    /// <summary>Phone number to remove from all SpazaSure marketing SMS lists.</summary>
+    public sealed record PublicSmsOptOutRequest(string? Phone);
+
     [HttpPost]
     [AllowAnonymous]
     [Consumes("application/x-www-form-urlencoded")]
@@ -84,5 +88,18 @@ public class SmsOptOutController(SpazaSureDbContext db, IConfiguration config, I
         var changed = await SmsBroadcast.OptOutAsync(db, phoneNumber, ct);
         logger.LogInformation("SMS opt-out: marketing turned off for {Accounts} account(s).", changed);
         return Ok();
+    }
+
+    [HttpPost("public")]
+    [AllowAnonymous]
+    [Consumes("application/json")]
+    public async Task<IActionResult> PublicOptOut([FromBody] PublicSmsOptOutRequest req, CancellationToken ct)
+    {
+        var phone = SaValidation.NormalizePhone(req.Phone);
+        if (phone is null)
+            return BadRequest(ApiResponse.Fail("Enter the South African mobile number that received the SMS."));
+
+        await SmsBroadcast.OptOutAsync(db, phone, ct);
+        return Ok(ApiResponse.Ok("If this number was receiving SpazaSure marketing SMS, it has been opted out."));
     }
 }

@@ -8,6 +8,7 @@ import { adminSmsApi, apiErrorMessage, type SmsBroadcastPreview } from '../../se
 const audiences: { key: string; label: string; help: string }[] = [
   { key: 'shops', label: 'Shop owners', help: 'Spaza shops that ticked "news and offers" when registering' },
   { key: 'customers', label: 'Customers', help: 'Shoppers who agreed to marketing in the app' },
+  { key: 'waitlist', label: 'Website sign-ups', help: 'People who explicitly opted in to marketing SMS on spazasure.co.za' },
 ];
 
 const DEFAULT_MESSAGE = 'Order your stock by Friday! Open the SpazaSure app to order.';
@@ -15,9 +16,9 @@ const MAX_SMS_CHARACTERS = 459;
 const MAX_SMS_INPUT_CHARACTERS = 500;
 
 /**
- * Announcement SMS to shop owners and customers. Only people who agreed to marketing get it (POPIA
- * s69), and every SMS ends with an opt-out line added by the server ("Reply STOP to opt out.", or
- * how to switch offers off in the app once messages come from the SpazaSure sender ID).
+ * Announcement SMS to shop owners, customers and website sign-ups. Only people who agreed to marketing get it (POPIA
+ * s69), and every SMS ends with an opt-out line added by the server ("Reply STOP to opt out." or
+ * the public opt-out page when replies are unavailable).
  */
 export default function AdminSmsPage() {
   const [chosen, setChosen] = useState<string[]>(['shops', 'customers']);
@@ -77,7 +78,7 @@ export default function AdminSmsPage() {
           <MessageSquareText size={22} className="text-indigo-600" /> SMS Announcements
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          Text an announcement of up to 459 characters (including the prefix and opt-out line) to shop owners and customers. Only people who agreed to marketing receive it,
+          Text an announcement of up to 459 characters (including the prefix and opt-out line) to shop owners, customers and website sign-ups. Only people who agreed to marketing receive it,
           and every SMS ends with a line telling them how to opt out. Longer messages may be charged as multiple SMS segments.
         </p>
       </div>

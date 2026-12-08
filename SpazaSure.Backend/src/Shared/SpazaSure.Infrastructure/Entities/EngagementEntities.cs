@@ -31,6 +31,8 @@ public class FeedbackItem : BaseEntity
 /// <summary>Someone who joined the waitlist on the website before getting access.</summary>
 public class WaitlistSignup : BaseEntity
 {
+    public const string WebsiteContactSource = "website_contact";
+
     /// <summary>Lower-cased, unique.</summary>
     public string Email { get; set; } = string.Empty;
     public string? Name { get; set; }
@@ -40,6 +42,8 @@ public class WaitlistSignup : BaseEntity
     public string? Area { get; set; }
     /// <summary>Where they came from, e.g. a campaign tag in the page link.</summary>
     public string? Source { get; set; }
+    /// <summary>Additional fields submitted through a website interest form, stored as JSON.</summary>
+    public string? FormDetailsJson { get; set; }
     /// <summary>They ticked "keep me updated" (POPIA s69 consent for non-customers).</summary>
     public bool MarketingConsent { get; set; }
     public string? IpAddress { get; set; }

@@ -6,28 +6,22 @@ using SpazaSure.Shared.Helpers;
 
 namespace SpazaSure.NotificationService.Services;
 
-/// <summary>One person to text: their phone and the account it belongs to.</summary>
-public sealed record SmsRecipient(Guid UserId, string Phone, string Audience);
+/// <summary>One person to text: a user or waitlist record, their phone, and audience.</summary>
+public sealed record SmsRecipient(Guid RecipientId, string Phone, string Audience);
 
 /// <summary>How the last broadcast went, for the admin page to show.</summary>
 public sealed record SmsBroadcastRun(
     DateTime StartedAt, string StartedBy, string Text, int Total, int Sent, int Failed, bool Running);
 
 /// <summary>
-/// Announcement SMS from the admin console to shop owners and customers. Direct marketing under
-/// POPIA s69: only people who agreed to marketing are texted, every SMS says how to opt out, and
-/// a STOP reply (reported by Africa's Talking) turns marketing off for that number.
+/// Announcement SMS from the admin console to opted-in shops, customers and website leads.
 /// </summary>
 public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, ILogger<SmsBroadcast> logger)
 {
     public const string OptOutFooter = "Reply STOP to opt out.";
-    /// <summary>
-    /// From a registered alphanumeric sender ID (e.g. "SpazaSure") people can't reply, so STOP can't
-    /// work: they switch offers off in the app instead.
-    /// </summary>
-    public const string AppOptOutFooter = "Opt out: SpazaSure app > Profile > Notifications.";
+    public const string PublicOptOutFooter = "Opt out: spazasure.co.za/sms-opt-out.html";
     public const string Prefix = "SpazaSure:";
-    public static readonly string[] Audiences = ["shops", "customers"];
+    public static readonly string[] Audiences = ["shops", "customers", "waitlist"];
 
     private readonly object _lock = new();
     private SmsBroadcastRun? _last;
@@ -50,20 +44,28 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
         if (!body.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) body = $"{Prefix} {body}";
 
         // Preserve an opt-out footer already typed by the admin, without adding it twice.
-        var footer = canReply ? OptOutFooter : AppOptOutFooter;
+        var footer = canReply ? OptOutFooter : PublicOptOutFooter;
         if (body.EndsWith(OptOutFooter, StringComparison.OrdinalIgnoreCase))
         {
-            footer = OptOutFooter;
+            footer = canReply ? OptOutFooter : PublicOptOutFooter;
             body = body[..^OptOutFooter.Length].TrimEnd();
         }
-        else if (body.EndsWith(AppOptOutFooter, StringComparison.OrdinalIgnoreCase))
+        else if (body.EndsWith(LegacyAppOptOutFooter, StringComparison.OrdinalIgnoreCase))
         {
-            footer = AppOptOutFooter;
-            body = body[..^AppOptOutFooter.Length].TrimEnd();
+            body = body[..^LegacyAppOptOutFooter.Length].TrimEnd();
         }
-        else if (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) || body.Contains("Opt out", StringComparison.OrdinalIgnoreCase))
+        else if (body.EndsWith(PublicOptOutFooter, StringComparison.OrdinalIgnoreCase))
         {
-            // Avoid adding a second opt-out instruction if the admin supplied a custom one.
+            footer = PublicOptOutFooter;
+            body = body[..^PublicOptOutFooter.Length].TrimEnd();
+        }
+        else if (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase) && !canReply)
+        {
+            body = body.Replace(OptOutFooter, "", StringComparison.OrdinalIgnoreCase).TrimEnd();
+        }
+        else if (canReply && (body.Contains("Reply STOP", StringComparison.OrdinalIgnoreCase)
+            || body.Contains("Opt out", StringComparison.OrdinalIgnoreCase)))
+        {
             return Limit(body);
         }
 
@@ -78,6 +80,8 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
         text.Length <= SmsNotifier.MaxLength
             ? text
             : text[..(SmsNotifier.MaxLength - 3)].TrimEnd() + "...";
+
+    private const string LegacyAppOptOutFooter = "Opt out: SpazaSure app > Profile > Notifications.";
 
     /// <summary>Everyone in the chosen groups who agreed to marketing, one entry per phone number.</summary>
     public static async Task<List<SmsRecipient>> RecipientsAsync(SpazaSureDbContext db, IEnumerable<string> audiences, CancellationToken ct = default)
@@ -108,6 +112,17 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
             foreach (var c in customers)
                 if (SaValidation.NormalizePhone(c.Phone) is { } phone)
                     found.Add(new(c.Id, phone, "customers"));
+        }
+
+        if (wanted.Contains("waitlist"))
+        {
+            var signups = await db.WaitlistSignups.AsNoTracking()
+                .Where(w => w.MarketingConsent && w.Phone != null && w.Source == WaitlistSignup.WebsiteContactSource)
+                .Select(w => new { w.Id, w.Phone })
+                .ToListAsync(ct);
+            foreach (var signup in signups)
+                if (SaValidation.NormalizePhone(signup.Phone) is { } phone)
+                    found.Add(new(signup.Id, phone, "waitlist"));
         }
 
         return found.DistinctBy(r => r.Phone).ToList();
@@ -154,7 +169,7 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
             catch (Exception ex) when (ex is SmsDeliveryException or HttpRequestException or TaskCanceledException)
             {
                 failed++;
-                logger.LogWarning(ex, "Broadcast SMS to {UserId} was not sent.", r.UserId);
+                logger.LogWarning(ex, "Broadcast SMS to recipient {RecipientId} was not sent.", r.RecipientId);
             }
             lock (_lock) _last = _last! with { Sent = sent, Failed = failed };
         }
@@ -187,6 +202,15 @@ public class SmsBroadcast(IServiceScopeFactory scopes, IConfiguration config, IL
         foreach (var shop in shops)
         {
             MarketingConsent.SetShop(db, shop, false, "sms_stop");
+            changed++;
+        }
+
+        var waitlistEntries = await db.WaitlistSignups
+            .Where(w => w.MarketingConsent && w.Phone != null)
+            .ToListAsync(ct);
+        foreach (var entry in waitlistEntries.Where(w => SaValidation.NormalizePhone(w.Phone) == phone))
+        {
+            entry.MarketingConsent = false;
             changed++;
         }
 

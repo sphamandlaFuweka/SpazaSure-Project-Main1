@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,11 +20,18 @@ namespace SpazaSure.UserService.Controllers;
 [AllowAnonymous]
 public class WaitlistController(SpazaSureDbContext db) : ControllerBase
 {
-    public static readonly string[] Interests = ["customer", "spaza_owner", "supplier"];
+    public static readonly string[] Interests = ["customer", "spaza_owner", "supplier", "investor_partner", "government_ngo"];
 
     public sealed record JoinWaitlistRequest(
         string? Email, string? Name, string? Phone, string? Interest, string? Area,
         string? Source, bool MarketingConsent, string? Website);
+
+    /// <summary>Contact-form details submitted by a visitor to spazasure.co.za.</summary>
+    public sealed record WebsiteInterestRequest(
+        string? FirstName, string? LastName, string? AgeRange, string? Gender,
+        string? BusinessName, string? Phone, string? WhatsApp, string? Email,
+        string? UserType, string? HasSmartphone, string? Town, string? Comments,
+        bool MarketingConsent, string? Website);
 
     [HttpPost]
     public async Task<IActionResult> Join(JoinWaitlistRequest req, CancellationToken ct)
@@ -90,6 +98,102 @@ public class WaitlistController(SpazaSureDbContext db) : ControllerBase
         return Ok(ApiResponse.Ok(thanks));
     }
 
+    [HttpPost("website-interest")]
+    public async Task<IActionResult> SaveWebsiteInterest(WebsiteInterestRequest req, CancellationToken ct)
+    {
+        const string thanks = "Thanks! Your details have been received.";
+        if (!string.IsNullOrEmpty(req.Website)) return Ok(ApiResponse.Ok(thanks));
+
+        var firstName = Clip(req.FirstName, 80);
+        var lastName = Clip(req.LastName, 80);
+        var email = req.Email?.Trim().ToLowerInvariant() ?? "";
+        var ageRange = req.AgeRange?.Trim();
+        var gender = req.Gender?.Trim();
+        var userType = req.UserType?.Trim();
+        var smartphone = req.HasSmartphone?.Trim();
+        var town = Clip(req.Town, 120);
+        if (firstName is null || lastName is null || ageRange is null || gender is null
+            || userType is null || smartphone is null || town is null)
+            return BadRequest(ApiResponse.Fail("Complete the required fields."));
+
+        if (email.Length is 0 or > 254 || !MailAddress.TryCreate(email, out var parsed) || parsed.Address != email
+            || !email.Contains('.', StringComparison.Ordinal))
+            return BadRequest(ApiResponse.Fail("Please enter a valid email address."));
+
+        var interest = userType switch
+        {
+            "Spaza shop owner" => "spaza_owner",
+            "Supplier / wholesaler" => "supplier",
+            "Investor / partner" => "investor_partner",
+            "Government / NGO" => "government_ngo",
+            _ => null,
+        };
+        if (interest is null)
+            return BadRequest(ApiResponse.Fail("Choose a valid option for who you are."));
+        if (ageRange is not ("Under 18" or "18-24" or "25-34" or "35-44" or "45-54" or "55+"))
+            return BadRequest(ApiResponse.Fail("Choose a valid age range."));
+        if (gender is not ("Male" or "Female" or "Other" or "Prefer not to say"))
+            return BadRequest(ApiResponse.Fail("Choose a valid gender option."));
+        if (smartphone is not ("Yes" or "No"))
+            return BadRequest(ApiResponse.Fail("Choose whether you use a smartphone."));
+        if (req.Comments?.Length > 2000 || req.BusinessName?.Length > 120 || req.WhatsApp?.Length > 40)
+            return BadRequest(ApiResponse.Fail("One or more fields are too long."));
+
+        var phone = SaValidation.NormalizePhone(req.Phone);
+        if (phone is null)
+            return BadRequest(ApiResponse.Fail("Please enter a valid South African phone number."));
+        var whatsapp = string.IsNullOrWhiteSpace(req.WhatsApp)
+            ? null
+            : SaValidation.NormalizePhone(req.WhatsApp);
+        if (!string.IsNullOrWhiteSpace(req.WhatsApp) && whatsapp is null)
+            return BadRequest(ApiResponse.Fail("Please enter a valid WhatsApp number."));
+
+        var formDetails = JsonSerializer.Serialize(new
+        {
+            ageRange,
+            gender,
+            businessName = Clip(req.BusinessName, 120),
+            whatsapp,
+            userType,
+            hasSmartphone = smartphone,
+            comments = Clip(req.Comments, 2000),
+        });
+        var marketingConsent = req.MarketingConsent && ageRange != "Under 18";
+        var name = Clip($"{firstName} {lastName}", 120);
+        var existing = await db.WaitlistSignups.FirstOrDefaultAsync(w => w.Email == email, ct);
+        if (existing is null)
+        {
+            db.WaitlistSignups.Add(new WaitlistSignup
+            {
+                Email = email,
+                Name = name,
+                Phone = phone,
+                Interest = interest,
+                Area = town,
+                Source = WaitlistSignup.WebsiteContactSource,
+                FormDetailsJson = formDetails,
+                MarketingConsent = marketingConsent,
+                IpAddress = Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+                            ?? HttpContext.Connection.RemoteIpAddress?.ToString(),
+            });
+        }
+        else
+        {
+            existing.Name = name;
+            existing.Phone = phone;
+            existing.Interest = interest;
+            existing.Area = town;
+            existing.Source = WaitlistSignup.WebsiteContactSource;
+            existing.FormDetailsJson = formDetails;
+            existing.MarketingConsent |= marketingConsent;
+            if (existing.ConfirmedAt is null && existing.ConfirmationSentAt < DateTime.UtcNow.AddHours(-1))
+                existing.ConfirmationSentAt = null;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(ApiResponse.Ok(thanks));
+    }
+
     private static string? Clip(string? value, int max)
     {
         var v = value?.Trim();
@@ -116,7 +220,7 @@ public class AdminWaitlistController(SpazaSureDbContext db) : ControllerBase
             .Select(w => new
             {
                 w.Id, w.Email, w.Name, w.Phone, w.Interest, w.Area, w.Source, w.MarketingConsent,
-                w.CreatedAt, w.ConfirmedAt, w.UnsubscribedAt,
+                w.FormDetailsJson, w.CreatedAt, w.ConfirmedAt, w.UnsubscribedAt,
             })
             .ToListAsync(ct);
 
@@ -140,10 +244,10 @@ public class AdminWaitlistController(SpazaSureDbContext db) : ControllerBase
     public async Task<IActionResult> Export([FromQuery] string? interest, [FromQuery] bool? confirmed, CancellationToken ct)
     {
         var rows = await Filter(interest, confirmed).OrderBy(w => w.CreatedAt).ToListAsync(ct);
-        var csv = new StringBuilder("email,name,phone,interest,area,source,marketing_consent,joined,confirmed,unsubscribed\n");
+        var csv = new StringBuilder("email,name,phone,interest,area,source,marketing_consent,form_details,joined,confirmed,unsubscribed\n");
         foreach (var w in rows)
             csv.AppendJoin(',', Cell(w.Email), Cell(w.Name), Cell(w.Phone), Cell(w.Interest), Cell(w.Area), Cell(w.Source),
-                    w.MarketingConsent ? "yes" : "no", w.CreatedAt.ToString("yyyy-MM-dd"),
+                    w.MarketingConsent ? "yes" : "no", Cell(w.FormDetailsJson), w.CreatedAt.ToString("yyyy-MM-dd"),
                     w.ConfirmedAt?.ToString("yyyy-MM-dd") ?? "", w.UnsubscribedAt?.ToString("yyyy-MM-dd") ?? "")
                .Append('\n');
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(),

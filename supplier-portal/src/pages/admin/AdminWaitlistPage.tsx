@@ -5,7 +5,13 @@ import { format } from 'date-fns';
 import { adminWaitlistApi, apiErrorMessage, type WaitlistPage, type WaitlistSignup } from '../../services/api';
 import { Spinner } from '../../components/ui';
 
-const interestLabels: Record<string, string> = { customer: 'Shopper', spaza_owner: 'Spaza shop', supplier: 'Supplier' };
+const interestLabels: Record<string, string> = {
+  customer: 'Shopper',
+  spaza_owner: 'Spaza shop',
+  supplier: 'Supplier',
+  investor_partner: 'Investor / partner',
+  government_ngo: 'Government / NGO',
+};
 
 /**
  * People who joined the waitlist on the SpazaSure website. Each gets a confirmation email; only
@@ -68,7 +74,7 @@ export default function AdminWaitlistPage() {
         </div>
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-black text-gray-900 tracking-tight">Waitlist</h1>
-          <p className="text-sm text-gray-400 font-medium">People who signed up on the website to get access</p>
+          <p className="text-sm text-gray-400 font-medium">Website sign-ups and interest-form submissions</p>
         </div>
         <button className="btn-secondary flex items-center gap-2" disabled={exporting} onClick={exportCsv}>
           <Download size={16} /> Export CSV
@@ -125,7 +131,15 @@ export default function AdminWaitlistPage() {
               {data.items.map((w) => (
                 <tr key={w.id} className="border-b border-gray-50 last:border-0">
                   <td className="p-3 font-semibold text-gray-900 break-all">{w.email}</td>
-                  <td className="p-3 text-gray-600">{[w.name, w.phone].filter(Boolean).join(' · ') || '–'}</td>
+                  <td className="p-3 text-gray-600">
+                    {[w.name, w.phone].filter(Boolean).join(' · ') || '–'}
+                    {w.formDetailsJson && (
+                      <details className="mt-1 max-w-xs">
+                        <summary className="cursor-pointer text-xs text-indigo-600">View form details</summary>
+                        <pre className="mt-1 whitespace-pre-wrap break-words text-[11px] text-gray-500">{w.formDetailsJson}</pre>
+                      </details>
+                    )}
+                  </td>
                   <td className="p-3 text-gray-600">{interestLabels[w.interest] ?? w.interest}</td>
                   <td className="p-3 text-gray-600">{w.area || '–'}</td>
                   <td className="p-3 text-gray-600 whitespace-nowrap">
@@ -144,7 +158,7 @@ export default function AdminWaitlistPage() {
                         <Clock size={14} /> Waiting for confirmation
                       </span>
                     )}
-                    {w.marketingConsent && <span className="block text-[11px] text-gray-400">Agreed to updates</span>}
+                    {w.marketingConsent && <span className="block text-[11px] text-gray-400">SMS marketing opted in</span>}
                   </td>
                   <td className="p-3 text-right">
                     <button className="btn-icon" title="Remove from the waitlist" onClick={() => remove(w)}>

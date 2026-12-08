@@ -78,9 +78,9 @@ public class SmsBroadcastTests
             .Should().Be("SpazaSure: Order your stock by Friday! Open the SpazaSure app to order. Reply STOP to opt out.");
         SmsBroadcast.Compose("SpazaSure: Order by Friday.")
             .Should().Be("SpazaSure: Order by Friday. Reply STOP to opt out.");
-        // From the SpazaSure sender ID nobody can reply, so the opt-out points to the app
+        // From the SpazaSure sender ID nobody can reply, so the opt-out points to the public page.
         SmsBroadcast.Compose("Order by Friday.", canReply: false)
-            .Should().Be("SpazaSure: Order by Friday. Opt out: SpazaSure app > Profile > Notifications.");
+            .Should().Be($"SpazaSure: Order by Friday. {SmsBroadcast.PublicOptOutFooter}");
         // Typed in by the admin already: not added a second time
         SmsBroadcast.Compose("The app is live. Reply STOP to opt out.")
             .Should().Be("SpazaSure: The app is live. Reply STOP to opt out.");
@@ -105,25 +105,48 @@ public class SmsBroadcastTests
         message.Length.Should().Be(484);
         text.Length.Should().BeLessThanOrEqualTo(SmsNotifier.MaxLength);
         text.Should().Contain("Download here:");
-        text.Should().EndWith(SmsBroadcast.AppOptOutFooter);
+        text.Should().EndWith(SmsBroadcast.PublicOptOutFooter);
     }
 
     [Fact]
-    public async Task Stop_TurnsMarketingOff_ForShopsAndCustomers()
+    public async Task Stop_TurnsMarketingOff_ForShopsCustomersAndWebsiteSignups()
     {
         var db = DbContextHelper.CreateInMemoryDb();
         var shop = AddShop(db, "0821110001", marketing: true);
         var customer = AddCustomer(db, "0821110001", marketing: true);
+        var websiteSignup = new WaitlistSignup
+        {
+            Email = "lead@test.com", Phone = "+27821110001", MarketingConsent = true,
+        };
+        db.WaitlistSignups.Add(websiteSignup);
         AddShop(db, "0821110002", marketing: true);
         db.SaveChanges();
 
-        (await SmsBroadcast.OptOutAsync(db, "+27821110001")).Should().Be(2);
+        (await SmsBroadcast.OptOutAsync(db, "+27821110001")).Should().Be(3);
 
         SmsBroadcast.ShopAgreedToMarketing((await db.SpazaShops.SingleAsync(s => s.Id == shop.Id)).RegistrationDetails).Should().BeFalse();
         (await db.SpazaShops.SingleAsync(s => s.Id == shop.Id)).RegistrationDetails.Should().Contain("\"interests\":\"stock\"");
         (await db.CustomerProfiles.SingleAsync(p => p.UserId == customer.Id)).MarketingOptIn.Should().BeFalse();
+        (await db.WaitlistSignups.SingleAsync(w => w.Id == websiteSignup.Id)).MarketingConsent.Should().BeFalse();
         db.AuthAuditLogs.Count(l => l.Event == "consent_marketing_withdrawn:sms_stop").Should().Be(2);
         (await SmsBroadcast.RecipientsAsync(db, ["shops", "customers"])).Should().ContainSingle().Which.Phone.Should().Be("+27821110002");
+    }
+
+    [Fact]
+    public async Task WebsiteAudience_OnlyIncludesExplicitlyConsentedValidPhones()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        db.WaitlistSignups.AddRange(
+            new WaitlistSignup { Email = "yes@test.com", Phone = "082 111 0001", MarketingConsent = true, Source = WaitlistSignup.WebsiteContactSource },
+            new WaitlistSignup { Email = "no@test.com", Phone = "0821110002", MarketingConsent = false, Source = WaitlistSignup.WebsiteContactSource },
+            new WaitlistSignup { Email = "old@test.com", Phone = "0821110003", MarketingConsent = true, Source = "old_waitlist" },
+            new WaitlistSignup { Email = "bad@test.com", Phone = "123", MarketingConsent = true, Source = WaitlistSignup.WebsiteContactSource });
+        await db.SaveChangesAsync();
+
+        var recipients = await SmsBroadcast.RecipientsAsync(db, ["waitlist"]);
+
+        recipients.Should().ContainSingle()
+            .Which.Should().Match<SmsRecipient>(r => r.Phone == "+27821110001" && r.Audience == "waitlist");
     }
 
     [Fact]
