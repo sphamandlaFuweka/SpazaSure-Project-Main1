@@ -7,6 +7,29 @@ plugins {
 
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
+
+// Huawei AppGallery build: `flutter build apk --release --dart-define=STORE=huawei` also builds
+// in Huawei Push Kit, for Huawei phones without Google services. Every other build (Play Store,
+// debug) has no Huawei code at all, because Google Play rejects apps that carry Huawei's SDK.
+// Flutter hands dart-defines to Gradle as base64 strings in the "dart-defines" property.
+val dartDefines: List<String> = (findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.mapNotNull { runCatching { Base64.getDecoder().decode(it).decodeToString() }.getOrNull() }
+    ?: emptyList()
+val huaweiBuild = "STORE=huawei" in dartDefines
+if (huaweiBuild && !file("src/hms/assets/agconnect-services.json").exists()) {
+    throw GradleException(
+        "The Huawei build needs android/app/src/hms/assets/agconnect-services.json " +
+            "(AppGallery Connect → Project settings → App information → agconnect-services.json)."
+    )
+}
+
+if (huaweiBuild) {
+    repositories {
+        maven { url = uri("https://developer.huawei.com/repo/") }
+    }
+}
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -27,6 +50,9 @@ android {
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
+
+    sourceSets["main"].java.srcDir(if (huaweiBuild) "src/hms/kotlin" else "src/nohms/kotlin")
+    if (huaweiBuild) sourceSets["main"].assets.srcDir("src/hms/assets")
 
     defaultConfig {
         applicationId = "com.spazasure.spazasure_app"
@@ -66,10 +92,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (huaweiBuild) proguardFiles("proguard-hms.pro")
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    if (huaweiBuild) implementation("com.huawei.hms:push:6.13.0.302")
 }

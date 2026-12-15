@@ -13,6 +13,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import org.json.JSONObject
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -27,7 +28,10 @@ class MainActivity : FlutterActivity() {
         const val CHANNEL_ID = "spazasure_alerts_v2"
         private const val OLD_CHANNEL_ID = "spazasure_alerts"
         private val VIBRATION = longArrayOf(0, 300, 150, 300)
+        private val PUSH_KEYS = listOf("type", "referenceId", "notificationId")
     }
+
+    private var huaweiChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +59,60 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        if (HuaweiPush.SUPPORTED) configureHuaweiPush(flutterEngine)
+    }
+
+    /**
+     * Huawei Push Kit (AppGallery build only): the push token, and the data of a push the person
+     * tapped, which Huawei hands over as extras on the intent that opens the app.
+     */
+    private fun configureHuaweiPush(flutterEngine: FlutterEngine) {
+        huaweiChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "spazasure/huawei_push")
+            .apply {
+                setMethodCallHandler { call, result ->
+                    when (call.method) {
+                        "shouldUse" -> result.success(HuaweiPush.shouldUse(applicationContext))
+                        "getToken" -> Thread {
+                            val token = try {
+                                HuaweiPush.getToken(applicationContext)
+                            } catch (e: Exception) {
+                                android.util.Log.w("HuaweiPush", "No Huawei push token", e)
+                                null
+                            }
+                            runOnUiThread { result.success(token) }
+                        }.start()
+                        // The push that opened the app from closed; given out once
+                        "takeOpened" -> {
+                            result.success(pushData(intent))
+                            intent?.let { PUSH_KEYS.forEach(it::removeExtra) }
+                        }
+                        else -> result.notImplemented()
+                    }
+                }
+            }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // A push tapped while the app was already running
+        val data = if (HuaweiPush.SUPPORTED) pushData(intent) else null
+        if (data != null) huaweiChannel?.invokeMethod("opened", data)
+    }
+
+    /** The push's type, referenceId and notificationId, when the intent came from a tapped push. */
+    private fun pushData(intent: Intent?): Map<String, String>? {
+        val extras = intent?.extras ?: return null
+        val data = PUSH_KEYS.mapNotNull { key -> extras.getString(key)?.let { key to it } }.toMap()
+        if (data.containsKey("type")) return data
+        // Some HMS versions pass the push's data as one JSON string
+        for (key in extras.keySet()) {
+            val text = extras.getString(key) ?: continue
+            if (!text.startsWith("{")) continue
+            val json = runCatching { JSONObject(text) }.getOrNull() ?: continue
+            if (json.has("type")) return PUSH_KEYS.filter(json::has).associateWith(json::getString)
+        }
+        return null
     }
 
     /** High-importance channel: pushes pop up on screen, play the notification tone and vibrate. */

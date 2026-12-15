@@ -36,7 +36,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-// Phone push notifications (Firebase Cloud Messaging)
+// Phone push notifications (Firebase Cloud Messaging, and Huawei Push Kit for Huawei phones
+// without Google services)
+builder.Services.AddHttpClient<SpazaSure.NotificationService.Services.HuaweiPushSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.PushSender>();
 
 // Important updates by SMS to people without push; off until Sms:NotificationsEnabled.

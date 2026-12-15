@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:spazasure_app/core/alert_feedback.dart';
+import 'package:spazasure_app/core/app_store_channel.dart';
 import 'package:spazasure_app/core/constants/app_colors.dart';
 import 'package:spazasure_app/core/constants/app_text_styles.dart';
 import 'package:spazasure_app/core/widgets/brand_app_bar.dart';
@@ -268,13 +270,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icons.star_outline_rounded,
               'Rate SpazaSure',
               'On the Play Store or App Store',
-              () => InAppBrowserScreen.open(
-                context,
-                Theme.of(context).platform == TargetPlatform.iOS
-                    ? 'https://apps.apple.com/za/app/spazasure/id6842252795'
-                    : 'https://play.google.com/store/apps/details?id=com.spazasure.spazasure_app',
-                title: 'Rate SpazaSure',
-              ),
+              // AppGallery's link only opens in the AppGallery app, not in a web view
+              () => isHuaweiBuild &&
+                      Theme.of(context).platform != TargetPlatform.iOS
+                  ? launchUrl(
+                      Uri.parse(appGalleryUrl),
+                      mode: LaunchMode.externalApplication,
+                    )
+                  : InAppBrowserScreen.open(
+                      context,
+                      Theme.of(context).platform == TargetPlatform.iOS
+                          ? 'https://apps.apple.com/za/app/spazasure/id6842252795'
+                          : playStoreUrl,
+                      title: 'Rate SpazaSure',
+                    ),
             ),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),

@@ -23,7 +23,7 @@ public class NotificationEvent
     public string? ReferenceId { get; set; }
 }
 
-/// <summary>A phone registered for push notifications (Firebase Cloud Messaging token).</summary>
+/// <summary>A phone registered for push notifications: a Firebase Cloud Messaging token, or a Huawei Push Kit token when Platform is "huawei".</summary>
 public class DeviceToken
 {
     public Guid Id { get; set; } = Guid.NewGuid();

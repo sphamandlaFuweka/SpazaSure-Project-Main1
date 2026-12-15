@@ -273,6 +273,10 @@ services:
       # /opt/spazasure/secrets/firebase-service-account.json (never in git). Without it,
       # push is simply off and in-app notifications still work.
       Firebase__CredentialsPath:            /app/secrets/firebase-service-account.json
+      # Huawei phones without Google services (AppGallery build), through Huawei Push Kit.
+      # AppGallery Connect → Project settings → App information: App ID and Client secret.
+      Huawei__AppId:                        ${PROD_HUAWEI_APP_ID:-}
+      Huawei__ClientSecret:                 ${PROD_HUAWEI_CLIENT_SECRET:-}
       # Automated emails (welcome, feature tips, reminders, waitlist confirmations), sent
       # through the same SMTP account as password resets, e.g. Brevo (smtp-relay.brevo.com).
       Email__SmtpHost:                      ${PROD_SMTP_HOST:-}

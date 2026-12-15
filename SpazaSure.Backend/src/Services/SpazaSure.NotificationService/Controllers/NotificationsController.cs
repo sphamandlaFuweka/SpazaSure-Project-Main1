@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.NotificationService.Data;
+using SpazaSure.NotificationService.Services;
 using SpazaSure.NotificationService.Models;
 
 namespace SpazaSure.NotificationService.Controllers;
@@ -203,7 +204,13 @@ public class ShopNotificationsController : ControllerBase
         if (userId.Length == 0) return Unauthorized();
         var token = req.Token?.Trim() ?? "";
         if (token.Length is < 20 or > 512) return BadRequest(new { success = false, message = "Invalid device token." });
-        var platform = req.Platform?.Trim().ToLowerInvariant() is "ios" ? "ios" : "android";
+        var platform = req.Platform?.Trim().ToLowerInvariant() switch
+        {
+            "ios" => "ios",
+            // Huawei phones without Google services, registered through Huawei Push Kit
+            PushSender.HuaweiPlatform => PushSender.HuaweiPlatform,
+            _ => "android",
+        };
 
         // A phone belongs to whoever signed in on it last
         var device = await _db.DeviceTokens.FirstOrDefaultAsync(d => d.Token == token);

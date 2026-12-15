@@ -125,6 +125,34 @@ jobs:
           name: SpazaSure-Play-Store-AAB
           path: spazasure_app/build/app/outputs/bundle/release/app-release.aab
 
+      # Same upload key and version as the Play build, but it points people at AppGallery
+      # for updates and ratings (see lib/core/app_store_channel.dart)
+      - name: Build Huawei AppGallery APK
+        if: github.event_name == 'workflow_dispatch' && inputs.play_store_release == true
+        working-directory: spazasure_app
+        env:
+          # Base64 of agconnect-services.json from AppGallery Connect, unless it's committed
+          AGCONNECT_SERVICES_JSON_BASE64: ${{ secrets.AGCONNECT_SERVICES_JSON_BASE64 }}
+        run: |
+          config=android/app/src/hms/assets/agconnect-services.json
+          if [ -n "$AGCONNECT_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$AGCONNECT_SERVICES_JSON_BASE64" | base64 --decode > "$config"
+          fi
+          if [ ! -s "$config" ]; then
+            # Never hold up the Play Store release over AppGallery
+            echo "::warning::No Huawei AppGallery APK: add the AGCONNECT_SERVICES_JSON_BASE64 secret or commit $config."
+            exit 0
+          fi
+          flutter build apk --release --dart-define=STORE=huawei
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/SpazaSure-AppGallery.apk
+
+      - name: Upload Huawei AppGallery APK
+        if: github.event_name == 'workflow_dispatch' && inputs.play_store_release == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpazaSure-Huawei-AppGallery-APK
+          path: spazasure_app/build/app/outputs/flutter-apk/SpazaSure-AppGallery.apk
+
       - name: Upload test-only AAB
         if: inputs.play_store_release != true
         uses: actions/upload-artifact@v4

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spazasure_app/core/app_store_channel.dart';
 import 'package:spazasure_app/core/i18n/app_language.dart';
 import 'package:spazasure_app/services/api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,8 +26,7 @@ class AppUpdateInfo {
     required this.latestBuild,
     required this.minimumBuild,
     this.message,
-    this.androidUrl =
-        'https://play.google.com/store/apps/details?id=com.spazasure.spazasure_app',
+    this.androidUrl = androidStoreUrl,
     this.iosUrl = 'https://apps.apple.com/za/app/spazasure/id6842252795',
   });
 
@@ -36,9 +36,10 @@ class AppUpdateInfo {
     message: (json['message'] as String?)?.trim().isEmpty ?? true
         ? null
         : (json['message'] as String).trim(),
-    androidUrl:
-        json['androidUrl'] as String? ??
-        'https://play.google.com/store/apps/details?id=com.spazasure.spazasure_app',
+    // The server's link is the Play Store page; a Huawei build always uses AppGallery
+    androidUrl: isHuaweiBuild
+        ? appGalleryUrl
+        : json['androidUrl'] as String? ?? playStoreUrl,
     iosUrl:
         json['iosUrl'] as String? ??
         'https://apps.apple.com/za/app/spazasure/id6842252795',
@@ -141,7 +142,9 @@ class _PlayStoreUpdatePromptState extends State<PlayStoreUpdatePrompt>
     } else if (decision == 'available') {
       if (await _snoozed(info!.latestBuild)) return;
       await _showAvailable(info);
-    } else if (_isAndroid && (info == null || info.latestBuild == 0)) {
+    } else if (_isAndroid &&
+        !isHuaweiBuild &&
+        (info == null || info.latestBuild == 0)) {
       await _checkGooglePlay();
     }
   }
@@ -245,7 +248,7 @@ class _PlayStoreUpdatePromptState extends State<PlayStoreUpdatePrompt>
   /// Android: Google Play's in-app update when Play offers it, else the store page.
   /// iPhone: the App Store page.
   Future<void> _update(AppUpdateInfo info, {required bool immediate}) async {
-    if (_isAndroid) {
+    if (_isAndroid && !isHuaweiBuild) {
       try {
         final play = await InAppUpdate.checkForUpdate();
         if (play.updateAvailability == UpdateAvailability.updateAvailable) {
