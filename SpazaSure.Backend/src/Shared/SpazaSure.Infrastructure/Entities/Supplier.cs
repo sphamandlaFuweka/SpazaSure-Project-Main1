@@ -19,6 +19,12 @@ public class Supplier : BaseEntity, IHasIdentityCheck
     public double? Longitude { get; set; }
     public string Tier { get; set; } = "basic";            // basic, bronze, silver, gold
     public string Status { get; set; } = "pending";
+    /// <summary>
+    /// When an admin accepted this supplier's request to join. Suppliers sign up by requesting
+    /// access and can't sign in to the portal until then. Separate from Status, which tracks
+    /// business verification (done after signing in).
+    /// </summary>
+    public DateTime? AccessApprovedAt { get; set; }
     public decimal CommissionRate { get; set; } = 5.00m;
     public string? BankName { get; set; }
     public string? BankAccount { get; set; }

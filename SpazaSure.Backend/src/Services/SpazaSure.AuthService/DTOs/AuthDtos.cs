@@ -39,6 +39,11 @@ public record ResetPasswordRequest(
     [Required, MinLength(8)] string NewPassword
 );
 
+/// <summary>An admin's password was right; a sign-in code was emailed to Email (masked).</summary>
+public record LoginCodeChallenge(Guid ChallengeId, string Email);
+
+public record VerifyLoginCodeRequest([Required] Guid ChallengeId, [Required, StringLength(6, MinimumLength = 6)] string Code);
+
 public record AuthResponse(
     string AccessToken,
     string RefreshToken,

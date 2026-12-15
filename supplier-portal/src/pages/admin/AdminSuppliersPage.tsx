@@ -15,6 +15,8 @@ import { Check as CheckIc, X as XIc } from 'lucide-react';
 
 type MainTab = 'suppliers' | 'spaza-owners' | 'customers';
 type FilterStatus = 'all' | 'verified' | 'pending';
+/** Suppliers also have requests to join, waiting for an admin */
+type SupplierFilter = FilterStatus | 'requests';
 
 interface SupplierDoc {
   docType: string;
@@ -34,6 +36,9 @@ interface Supplier {
   tier: string;
   isVerified: boolean;
   isSuspended: boolean;
+  /** False while their request to join waits for an admin (they can't sign in yet) */
+  accessApproved: boolean;
+  isDeclined: boolean;
   identityCheckStatus?: string | null;
   joinedAt: string;
   totalOrders: number;
@@ -66,7 +71,7 @@ export default function AdminSuppliersPage() {
   // Supplier state
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [supplierSearch, setSupplierSearch] = useState('');
-  const [supplierFilter, setSupplierFilter] = useState<FilterStatus>('all');
+  const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>('all');
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
   /** Supplier whose branches are open for editing. */
   const [branchesFor, setBranchesFor] = useState<Supplier | null>(null);
@@ -101,6 +106,8 @@ export default function AdminSuppliersPage() {
         tier: s.tier ?? 'basic',
         isVerified: s.isVerified ?? s.status === 'verified',
         isSuspended: s.status === 'suspended',
+        accessApproved: s.accessApproved ?? true,
+        isDeclined: s.status === 'declined',
         identityCheckStatus: s.identityCheckStatus ?? null,
         joinedAt: s.joinedAt ?? s.createdAt ?? new Date().toISOString(),
         totalOrders: s.totalOrders ?? 0,
@@ -170,6 +177,27 @@ export default function AdminSuppliersPage() {
   }, [mainTab, fetchSuppliers, fetchSpazaOwners]);
 
   // ─── Actions ──────────────────────────────────────────────────────────────────
+  const approveAccess = async (id: string) => {
+    try {
+      await adminSuppliersApi.approveAccess(id);
+      toast.success('Request approved. The supplier can now sign in.');
+      fetchSuppliers();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to approve the request'));
+    }
+  };
+
+  const declineAccess = async (id: string, name: string) => {
+    if (!window.confirm(`Decline ${name || 'this supplier'}'s request to join? They won't be able to sign in.`)) return;
+    try {
+      await adminSuppliersApi.declineAccess(id);
+      toast.success('Request declined');
+      fetchSuppliers();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to decline the request'));
+    }
+  };
+
   const verifySupplier = async (id: string) => {
     const supplier = suppliers.find((item) => item.id === id) ?? selectedSupplier;
     if (supplier?.identityCheckStatus !== 'Approved') {
@@ -234,9 +262,11 @@ export default function AdminSuppliersPage() {
       s.companyName.toLowerCase().includes(supplierSearch.toLowerCase()) ||
       s.email.toLowerCase().includes(supplierSearch.toLowerCase());
     const matchFilter = supplierFilter === 'all' ||
-      (supplierFilter === 'verified' ? s.isVerified : !s.isVerified);
+      (supplierFilter === 'requests' ? !s.accessApproved && !s.isDeclined
+        : supplierFilter === 'verified' ? s.isVerified : !s.isVerified);
     return matchSearch && matchFilter;
   });
+  const supplierRequests = suppliers.filter((s) => !s.accessApproved && !s.isDeclined).length;
 
   // Shop numbers match however they're typed: "SS482913", "ss 482 913", "482913"
   const compactSearch = spazaSearch.replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -382,18 +412,18 @@ export default function AdminSuppliersPage() {
                 />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto">
-                {(['all', 'verified', 'pending'] as FilterStatus[]).map((f) => (
+                {(['all', 'requests', 'verified', 'pending'] as SupplierFilter[]).map((f) => (
                   <button
                     key={f}
                     onClick={() => setSupplierFilter(f)}
                     className={clsx(
-                      'px-4 py-2.5 rounded-xl text-xs font-semibold capitalize transition-all border',
+                      'px-4 py-2.5 rounded-xl text-xs font-semibold capitalize transition-all border whitespace-nowrap',
                       supplierFilter === f
                         ? 'bg-gray-900 text-white border-gray-900 shadow-sm'
                         : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'
                     )}
                   >
-                    {f}
+                    {f === 'requests' ? `Requests to join${supplierRequests ? ` (${supplierRequests})` : ''}` : f}
                   </button>
                 ))}
               </div>
@@ -474,7 +504,15 @@ export default function AdminSuppliersPage() {
                           })()}
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {s.isSuspended ? (
+                          {s.isDeclined ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-gray-600 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-full">
+                              <Ban size={11} /> Declined
+                            </span>
+                          ) : !s.accessApproved ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full">
+                              <Clock size={11} /> Wants to join
+                            </span>
+                          ) : s.isSuspended ? (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
                               <Ban size={11} /> Suspended
                             </span>
@@ -498,7 +536,25 @@ export default function AdminSuppliersPage() {
                             >
                               <Eye size={14} />
                             </button>
-                            {!s.isVerified && (
+                            {!s.accessApproved && !s.isDeclined && (
+                              <>
+                                <button
+                                  onClick={() => approveAccess(s.id)}
+                                  className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all"
+                                  title="Approve request to join"
+                                >
+                                  <CheckIc size={15} />
+                                </button>
+                                <button
+                                  onClick={() => declineAccess(s.id, s.companyName)}
+                                  className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all"
+                                  title="Decline request to join"
+                                >
+                                  <XIc size={15} />
+                                </button>
+                              </>
+                            )}
+                            {s.accessApproved && !s.isVerified && (
                               <button
                                 onClick={() => verifySupplier(s.id)}
                                 className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all"

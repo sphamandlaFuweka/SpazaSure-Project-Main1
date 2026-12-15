@@ -2549,4 +2549,20 @@ INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261208122023_AddWaitlistFormDetails', '8.0.0')
 ON CONFLICT ("MigrationId") DO NOTHING;
 
+-- Supplier sign-up is a request for access that an admin approves. Existing suppliers keep
+-- their access; this runs once (checked on the migration history), so later requests are
+-- never approved by a redeploy.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory"
+                   WHERE "MigrationId" = '20261215122207_AddSupplierAccessApproval') THEN
+        ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS access_approved_at timestamp with time zone;
+        UPDATE suppliers SET access_approved_at = created_at WHERE access_approved_at IS NULL;
+    END IF;
+END $$;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261215122207_AddSupplierAccessApproval', '8.0.0')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
 COMMIT;

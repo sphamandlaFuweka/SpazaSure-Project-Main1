@@ -13,8 +13,12 @@ public class SuspendedAccountTests
     {
         var db = DbContextHelper.CreateInMemoryDb();
         var svc = new AuthenticationService(db, ConfigHelper.Build());
-        var (_, _, data) = await svc.RegisterAsync(new RegisterRequest("supplier", email, "0820000077",
+        await svc.RegisterAsync(new RegisterRequest("supplier", email, "0820000077",
             "Password123!", "Suspend Co", "Sipho", null, null, null, AcceptedPrivacyNotice: true), "127.0.0.1");
+        // An admin approves the request to join, then the supplier signs in
+        (await db.Suppliers.SingleAsync()).AccessApprovedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var (_, _, data, _) = await svc.LoginAsync(new LoginRequest(email, null, "Password123!"), "127.0.0.1");
         return (svc, db, data!);
     }
 
@@ -31,7 +35,7 @@ public class SuspendedAccountTests
         var (svc, db, _) = await RegisterSupplierAsync("susp@test.com");
         await SetSupplierStatusAsync(db, "suspended");
 
-        var (success, error, data) = await svc.LoginAsync(new LoginRequest("susp@test.com", null, "Password123!"), "127.0.0.1");
+        var (success, error, data, _) = await svc.LoginAsync(new LoginRequest("susp@test.com", null, "Password123!"), "127.0.0.1");
 
         success.Should().BeFalse();
         error.Should().Be(AuthenticationService.SuspendedMessage);
@@ -44,7 +48,7 @@ public class SuspendedAccountTests
         var (svc, db, _) = await RegisterSupplierAsync("susp2@test.com");
         await SetSupplierStatusAsync(db, "suspended");
 
-        var (_, error, _) = await svc.LoginAsync(new LoginRequest("susp2@test.com", null, "WrongPass!"), "127.0.0.1");
+        var (_, error, _, _) = await svc.LoginAsync(new LoginRequest("susp2@test.com", null, "WrongPass!"), "127.0.0.1");
 
         error.Should().Be("Invalid credentials.");
     }
@@ -68,7 +72,7 @@ public class SuspendedAccountTests
         await SetSupplierStatusAsync(db, "suspended");
         await SetSupplierStatusAsync(db, "verified");
 
-        var (success, _, _) = await svc.LoginAsync(new LoginRequest("susp4@test.com", null, "Password123!"), "127.0.0.1");
+        var (success, _, _, _) = await svc.LoginAsync(new LoginRequest("susp4@test.com", null, "Password123!"), "127.0.0.1");
 
         success.Should().BeTrue();
     }

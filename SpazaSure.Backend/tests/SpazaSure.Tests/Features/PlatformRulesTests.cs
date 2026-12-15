@@ -87,7 +87,7 @@ public class PlatformRulesTests
     [Theory]
     [InlineData(true, "pending")]
     [InlineData(false, "active")]
-    public async Task Register_Supplier_StatusFollowsApprovalSetting(bool requireApproval, string expectedStatus)
+    public async Task ApprovingASupplierRequest_StatusFollowsApprovalSetting(bool requireApproval, string expectedStatus)
     {
         var db = DbContextHelper.CreateInMemoryDb();
         await PlatformSettingsStore.SaveAsync(db, new PlatformRules { RequireSupplierApproval = requireApproval });
@@ -95,8 +95,37 @@ public class PlatformRulesTests
 
         await svc.RegisterAsync(new RegisterRequest("supplier", "approval@test.com", "0820000055",
             "Password123!", "Approval Co", "Lindiwe", null, null, null, AcceptedPrivacyNotice: true), "127.0.0.1");
+        // A request to join stays hidden from shops whatever the setting
+        var supplier = await db.Suppliers.SingleAsync();
+        supplier.Status.Should().Be("pending");
+        supplier.AccessApprovedAt.Should().BeNull();
 
-        (await db.Suppliers.SingleAsync()).Status.Should().Be(expectedStatus);
+        var admin = new SpazaSure.UserService.Controllers.AdminController(db, null!, new EventPublisher("__nonexistent__", "x", "x"));
+        (await admin.ApproveSupplierAccess(supplier.Id)).Should().BeOfType<OkObjectResult>();
+
+        supplier = await db.Suppliers.SingleAsync();
+        supplier.AccessApprovedAt.Should().NotBeNull();
+        supplier.Status.Should().Be(expectedStatus);
+    }
+
+    [Fact]
+    public async Task DecliningASupplierRequest_KeepsThemOut_AndCantDeclineAnApprovedSupplier()
+    {
+        var db = DbContextHelper.CreateInMemoryDb();
+        var svc = new AuthenticationService(db, ConfigHelper.Build());
+        await svc.RegisterAsync(new RegisterRequest("supplier", "decline@test.com", "0820000056",
+            "Password123!", "Decline Co", "Lindiwe", null, null, null, AcceptedPrivacyNotice: true), "127.0.0.1");
+        var admin = new SpazaSure.UserService.Controllers.AdminController(db, null!, new EventPublisher("__nonexistent__", "x", "x"));
+        var id = (await db.Suppliers.SingleAsync()).Id;
+
+        (await admin.DeclineSupplierAccess(id)).Should().BeOfType<OkObjectResult>();
+        (await db.Suppliers.SingleAsync()).Status.Should().Be("declined");
+        (await svc.LoginAsync(new LoginRequest("decline@test.com", null, "Password123!"), "127.0.0.1"))
+            .Error.Should().Be(AuthenticationService.AccessDeclinedMessage);
+
+        (await db.Suppliers.SingleAsync()).AccessApprovedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        (await admin.DeclineSupplierAccess(id)).Should().BeOfType<ConflictObjectResult>();
     }
 
     // ── Payouts ─────────────────────────────────────────────────────────────

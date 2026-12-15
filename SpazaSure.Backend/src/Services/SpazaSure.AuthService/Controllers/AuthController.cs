@@ -13,27 +13,42 @@ public class AuthController(AuthenticationService authService, SpazaSureDbContex
 {
     private string IpAddress => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
+    /// <summary>
+    /// A supplier's request to join. No session is given: an admin approves the request first
+    /// (Suppliers page), and only then can the supplier sign in. Shops and shoppers sign up in
+    /// the app through their own endpoints.
+    /// </summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest req)
     {
-        var (success, error, data) = await authService.RegisterAsync(req, IpAddress);
+        if (!string.Equals(req.Role, "supplier", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse.Fail("That account type can't be registered here."));
+
+        var (success, error, _) = await authService.RegisterAsync(req with { Role = "supplier" }, IpAddress);
         if (!success) return BadRequest(ApiResponse.Fail(error!));
 
-        if (string.Equals(req.Role, "supplier", StringComparison.OrdinalIgnoreCase))
-        {
-            var rules = await PlatformSettingsStore.LoadAsync(db);
-            await AdminAlerts.NotifyAdminsAsync(db, events, "account",
-                rules.RequireSupplierApproval ? "New supplier to approve" : "New supplier registered",
-                $"{req.CompanyName ?? req.Email ?? "A supplier"} signed up"
-                + (rules.RequireSupplierApproval ? " and is waiting for verification." : "."));
-        }
-        return Ok(ApiResponse<AuthResponse>.Ok(data!));
+        await AdminAlerts.NotifyAdminsAsync(db, events, "account", "New supplier request to join",
+            $"{req.CompanyName ?? req.Email ?? "A supplier"} asked to join SpazaSure. Approve or decline it on the Suppliers page.");
+        return Ok(ApiResponse.Ok(AuthenticationService.AccessPendingMessage));
     }
 
+    /// <summary>Signs in. Admin accounts get a code by email first (requiresCode), then call login/verify-code.</summary>
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
-        var (success, error, data) = await authService.LoginAsync(req, IpAddress);
+        var (success, error, data, challenge) = await authService.LoginAsync(req, IpAddress);
+        if (!success) return Unauthorized(ApiResponse.Fail(error!));
+        if (challenge is not null)
+            return Ok(ApiResponse<object>.Ok(
+                new { requiresCode = true, challengeId = challenge.ChallengeId, email = challenge.Email },
+                $"We've emailed a sign-in code to {challenge.Email}."));
+        return Ok(ApiResponse<AuthResponse>.Ok(data!));
+    }
+
+    [HttpPost("login/verify-code")]
+    public async Task<IActionResult> VerifyLoginCode(VerifyLoginCodeRequest req)
+    {
+        var (success, error, data) = await authService.VerifyAdminLoginCodeAsync(req.ChallengeId, req.Code, IpAddress);
         if (!success) return Unauthorized(ApiResponse.Fail(error!));
         return Ok(ApiResponse<AuthResponse>.Ok(data!));
     }

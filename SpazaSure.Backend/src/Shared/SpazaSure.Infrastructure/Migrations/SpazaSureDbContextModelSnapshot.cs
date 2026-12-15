@@ -4186,6 +4186,10 @@ namespace SpazaSure.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("AccessApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("access_approved_at");
+
                     b.Property<string>("Address")
                         .HasColumnType("text")
                         .HasColumnName("address");

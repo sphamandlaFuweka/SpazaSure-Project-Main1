@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using SpazaSure.AuthService.DTOs;
 using SpazaSure.Infrastructure.Data;
@@ -20,6 +21,10 @@ public class AuthenticationService(
     /// <summary>Account types anyone may sign up for. Everything else (admin staff) is created by a master admin.</summary>
     private static readonly HashSet<string> PublicRoles = ["supplier", "spaza_owner", "customer"];
 
+    /// <summary>
+    /// Signs the account up. A supplier's sign-up is a request to join: it gets no session
+    /// (Data is null) and can't sign in until an admin approves it.
+    /// </summary>
     public async Task<(bool Success, string? Error, AuthResponse? Data)> RegisterAsync(RegisterRequest req, string ipAddress)
     {
         var addressError = AddressValidation.ValidateCoordinates(req.Latitude, req.Longitude);
@@ -58,12 +63,11 @@ public class AuthenticationService(
 
         if (role.Name == "supplier")
         {
-            // Admin setting: with manual approval on, new suppliers stay hidden
-            // from shops ("pending") until an admin verifies them.
-            var rules = await PlatformSettingsStore.LoadAsync(db);
             db.Suppliers.Add(new Supplier
             {
-                Status = rules.RequireSupplierApproval ? "pending" : "active",
+                // Hidden from shops until an admin approves the request to join (and, with
+                // manual approval on, verifies the business)
+                Status = "pending",
                 UserId = user.Id,
                 CompanyName = req.CompanyName ?? string.Empty,
                 ContactPerson = req.ContactPerson ?? string.Empty,
@@ -95,10 +99,33 @@ public class AuthenticationService(
         }
 
         await db.SaveChangesAsync();
+        if (role.Name == "supplier") return (true, null, null);
         return (true, null, await IssueTokensAsync(user, role, ipAddress));
     }
 
-    public async Task<(bool Success, string? Error, AuthResponse? Data)> LoginAsync(LoginRequest req, string ipAddress)
+    /// <summary>Refused sign-in while a supplier's request to join waits for an admin.</summary>
+    public const string AccessPendingMessage =
+        "Thanks for your request to join SpazaSure. We're reviewing it and will email you once you can sign in.";
+
+    public const string AccessDeclinedMessage =
+        "Your request to join SpazaSure wasn't approved. Please contact SpazaSure support if you think this is a mistake.";
+
+    /// <summary>Why a supplier can't use the portal yet (request not approved), or null.</summary>
+    private async Task<string?> SupplierAccessBlockAsync(User user)
+    {
+        var supplier = await db.Suppliers
+            .Where(s => s.UserId == user.Id)
+            .Select(s => new { s.AccessApprovedAt, s.Status })
+            .FirstOrDefaultAsync();
+        if (supplier is null || supplier.AccessApprovedAt is not null) return null;
+        return supplier.Status == "declined" ? AccessDeclinedMessage : AccessPendingMessage;
+    }
+
+    /// <returns>
+    /// Challenge instead of Data for admin accounts: the password was right and a sign-in code
+    /// was emailed, to be checked by <see cref="VerifyAdminLoginCodeAsync"/>.
+    /// </returns>
+    public async Task<(bool Success, string? Error, AuthResponse? Data, LoginCodeChallenge? Challenge)> LoginAsync(LoginRequest req, string ipAddress)
     {
         var email = req.Email?.Trim();
         var phone = req.Phone?.Trim();
@@ -113,7 +140,7 @@ public class AuthenticationService(
         // A locked account is refused before the password is checked: otherwise guesses could go
         // on during the lock, and the right one would be revealed by a different message
         if (user is not null && user.LockedUntil > DateTime.UtcNow)
-            return (false, LockedMessage, null);
+            return (false, LockedMessage, null, null);
 
         if (user is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
         {
@@ -127,7 +154,7 @@ public class AuthenticationService(
                 }
                 await db.SaveChangesAsync();
             }
-            return (false, "Invalid credentials.", null);
+            return (false, "Invalid credentials.", null, null);
         }
 
         // The admin console and supplier portal are separate apps: an account only signs in to its own.
@@ -135,11 +162,23 @@ public class AuthenticationService(
         var adminPortal = string.Equals(req.Role, "admin", StringComparison.OrdinalIgnoreCase);
         var isAdminAccount = string.Equals(user.Role.Name, "admin", StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrEmpty(req.Role) && adminPortal != isAdminAccount)
-            return (false, "Invalid credentials.", null);
+            return (false, "Invalid credentials.", null, null);
 
         // Checked only after the password matches, so suspension isn't revealed to guessers
         if (await IsSuspendedAsync(user))
-            return (false, SuspendedMessage, null);
+            return (false, SuspendedMessage, null, null);
+
+        // A supplier who signed up can't sign in until an admin approves the request to join
+        if (await SupplierAccessBlockAsync(user) is { } accessBlock)
+            return (false, accessBlock, null, null);
+
+        // Admin accounts confirm a code emailed to them as well as the password
+        if (isAdminAccount && await SendAdminLoginCodeAsync(user, ipAddress) is { } challenge)
+        {
+            user.FailedAttempts = 0;
+            await db.SaveChangesAsync();
+            return (true, null, null, challenge);
+        }
 
         user.FailedAttempts = 0;
         user.LastLoginAt = DateTime.UtcNow;
@@ -147,7 +186,7 @@ public class AuthenticationService(
         db.AuthAuditLogs.Add(new AuthAuditLog { UserId = user.Id, Event = "login", IpAddress = ipAddress });
         await db.SaveChangesAsync();
 
-        return (true, null, await IssueTokensAsync(user, user.Role, ipAddress));
+        return (true, null, await IssueTokensAsync(user, user.Role, ipAddress), null);
     }
 
     public async Task<(bool Success, string? Error, AuthResponse? Data)> RefreshAsync(string rawToken, string ipAddress)
@@ -189,6 +228,8 @@ public class AuthenticationService(
         // A suspended account can't keep its session alive by refreshing
         if (await IsSuspendedAsync(stored.User))
             return (false, SuspendedMessage, null);
+        if (await SupplierAccessBlockAsync(stored.User) is { } accessBlock)
+            return (false, accessBlock, null);
 
         return (true, null, await IssueTokensAsync(stored.User, stored.User.Role, ipAddress));
     }
@@ -217,6 +258,121 @@ public class AuthenticationService(
         user.Status == "suspended" ||
         await db.Suppliers.AnyAsync(s => s.UserId == user.Id && s.Status == "suspended") ||
         await db.SpazaShops.AnyAsync(s => s.UserId == user.Id && s.Status == "suspended");
+
+    //  ADMIN SIGN-IN CODE
+
+    private const string AdminLoginPurpose = "admin_login";
+    private const int AdminCodeMinutes = 10;
+    private const int AdminCodeMaxTries = 5;
+    public const string InvalidCodeMessage = "That code is wrong or has expired. Sign in again to get a new code.";
+
+    /// <summary>
+    /// Emails a 6-digit code to an admin whose password was right. Returns null (no code step)
+    /// only when email isn't set up on the server, so admins are never locked out by it.
+    /// </summary>
+    private async Task<LoginCodeChallenge?> SendAdminLoginCodeAsync(User user, string ipAddress)
+    {
+        if (emailSender is null || !emailSender.IsConfigured || string.IsNullOrWhiteSpace(user.Email))
+        {
+            logger?.LogError("Admin {UserId} signed in with a password only: email is not configured, so no sign-in code could be sent. Set Email__SmtpHost and Email__FromAddress.", user.Id);
+            return null;
+        }
+
+        // One code at a time: signing in again replaces the previous code
+        var previous = await db.OtpCodes
+            .Where(o => o.UserId == user.Id && o.Purpose == AdminLoginPurpose && o.UsedAt == null)
+            .ToListAsync();
+        db.OtpCodes.RemoveRange(previous);
+
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var otp = new OtpCode
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            Purpose = AdminLoginPurpose,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(AdminCodeMinutes),
+        };
+        otp.Code = HashLoginCode(otp.Id, code);
+        db.OtpCodes.Add(otp);
+        await db.SaveChangesAsync();
+
+        var safeIp = WebUtility.HtmlEncode(ipAddress);
+        var html = $"""
+            <div style="font-family:Nunito,Arial,sans-serif;background:#F5F7FF;padding:32px 16px">
+              <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #E8ECF8">
+                <div style="background:#25449A;padding:28px 32px">
+                  <div style="color:#ffffff;font-size:22px;font-weight:900">SpazaSure Admin</div>
+                </div>
+                <div style="padding:32px">
+                  <h1 style="margin:0 0 12px;font-size:22px;color:#17244F">Your sign-in code</h1>
+                  <div style="font-size:34px;font-weight:900;letter-spacing:8px;color:#25449A;margin:0 0 20px">{code}</div>
+                  <p style="margin:0 0 12px;color:#5A5A7A;font-size:15px;line-height:1.6">
+                    Enter this code in the admin console within {AdminCodeMinutes} minutes to finish signing in.
+                  </p>
+                  <p style="margin:0;color:#8888AA;font-size:13px;line-height:1.6">
+                    Requested from IP address {safeIp}. If this wasn't you, someone knows your
+                    password: change it now and tell the SpazaSure team.
+                  </p>
+                </div>
+              </div>
+            </div>
+            """;
+        var text = $"""
+            Your SpazaSure admin sign-in code: {code}
+
+            Enter it within {AdminCodeMinutes} minutes to finish signing in.
+            Requested from IP address {ipAddress}. If this wasn't you, change your password now.
+            """;
+        try
+        {
+            await emailSender.SendAsync(user.Email, $"SpazaSure admin sign-in code: {code}", html, text);
+        }
+        catch (Exception ex)
+        {
+            // The code step still applies: the admin signs in again to get a new code
+            logger?.LogError(ex, "Failed to send the admin sign-in code to {Email}", LogMask.Email(user.Email));
+        }
+        return new LoginCodeChallenge(otp.Id, LogMask.Email(user.Email));
+    }
+
+    private static string HashLoginCode(Guid challengeId, string code) =>
+        JwtHelper.HashToken($"{challengeId}:{code}");
+
+    /// <summary>Second step of an admin sign-in: the code from the email.</summary>
+    public async Task<(bool Success, string? Error, AuthResponse? Data)> VerifyAdminLoginCodeAsync(
+        Guid challengeId, string code, string ipAddress)
+    {
+        var otp = await db.OtpCodes.FirstOrDefaultAsync(o => o.Id == challengeId && o.Purpose == AdminLoginPurpose);
+        if (otp?.UserId is null || otp.UsedAt is not null || otp.ExpiresAt <= DateTime.UtcNow
+            || otp.FailedAttempts >= AdminCodeMaxTries)
+            return (false, InvalidCodeMessage, null);
+
+        var expected = System.Text.Encoding.UTF8.GetBytes(otp.Code);
+        var given = System.Text.Encoding.UTF8.GetBytes(HashLoginCode(otp.Id, (code ?? "").Trim()));
+        if (!CryptographicOperations.FixedTimeEquals(expected, given))
+        {
+            otp.FailedAttempts++;
+            await db.SaveChangesAsync();
+            return (false, otp.FailedAttempts >= AdminCodeMaxTries
+                ? "Too many wrong codes. Sign in again to get a new code."
+                : "That code is wrong. Check the email and try again.", null);
+        }
+
+        otp.UsedAt = DateTime.UtcNow;
+        var user = await db.Users
+            .Include(u => u.Role)
+                .ThenInclude(r => r.RolePermissions)
+                    .ThenInclude(rp => rp.Permission)
+            .FirstAsync(u => u.Id == otp.UserId);
+        if (user.LockedUntil > DateTime.UtcNow) return (false, LockedMessage, null);
+        if (await IsSuspendedAsync(user)) return (false, SuspendedMessage, null);
+
+        user.LastLoginAt = DateTime.UtcNow;
+        user.LastSeenAt = user.LastLoginAt;
+        db.AuthAuditLogs.Add(new AuthAuditLog { UserId = user.Id, Event = "login", IpAddress = ipAddress });
+        await db.SaveChangesAsync();
+        return (true, null, await IssueTokensAsync(user, user.Role, ipAddress));
+    }
 
     public async Task<bool> ForgotPasswordAsync(string email)
     {

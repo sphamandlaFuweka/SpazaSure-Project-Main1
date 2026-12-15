@@ -19,8 +19,9 @@ public class SupplierLocationsTests
         {
             UserId = Guid.NewGuid(), CompanyName = "Bulk Co", ContactPerson = "S", Phone = "0821000000", Email = "s@test.com",
             Status = "verified", City = "Johannesburg", Latitude = -26.2041, Longitude = 28.0473,
+            AccessApprovedAt = DateTime.UtcNow,
         };
-        var noPin = new Supplier { UserId = Guid.NewGuid(), CompanyName = "No Pin Ltd", ContactPerson = "N", Phone = "0821000001", Email = "n@test.com", Status = "verified" };
+        var noPin = new Supplier { UserId = Guid.NewGuid(), CompanyName = "No Pin Ltd", ContactPerson = "N", Phone = "0821000001", Email = "n@test.com", Status = "verified", AccessApprovedAt = DateTime.UtcNow };
         db.AddRange(supplier, noPin,
             new SupplierBranch { SupplierId = supplier.Id, Name = "Durban warehouse", City = "Durban", Latitude = -29.8587, Longitude = 31.0218 },
             new SupplierBranch { SupplierId = supplier.Id, Name = "Old depot", City = "Pretoria", Latitude = -25.74, Longitude = 28.18, IsActive = false });

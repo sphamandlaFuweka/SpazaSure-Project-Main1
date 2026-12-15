@@ -182,6 +182,9 @@ api.interceptors.response.use((res) => res, handleError);
 export const authApi = {
   login: (email: string, password: string, role?: 'supplier' | 'admin') =>
     api.post('/supplier/auth/login', { email, password, role }).then((r) => r.data),
+  /** Admin sign-in, second step: the code emailed after the right password. */
+  verifyLoginCode: (challengeId: string, code: string) =>
+    api.post('/supplier/auth/login/verify-code', { challengeId, code }).then((r) => r.data),
   register: (data: Record<string, unknown>) =>
     api.post('/supplier/auth/register', data).then((r) => r.data),
   refresh: (refreshToken: string) =>
@@ -1255,6 +1258,12 @@ export const adminSuppliersApi = {
     api.patch(`/admin/suppliers/${id}/verify`).then((r) => r.data),
   suspend: (id: string, reason?: string) =>
     api.patch(`/admin/suppliers/${id}/suspend`, { reason }).then((r) => r.data),
+  /** Accepts a supplier's request to join: they can sign in from now on. */
+  approveAccess: (id: string) =>
+    api.patch(`/admin/suppliers/${id}/approve-access`).then((r) => r.data),
+  /** Turns down a supplier's request to join. */
+  declineAccess: (id: string) =>
+    api.patch(`/admin/suppliers/${id}/decline-access`).then((r) => r.data),
 };
 
 /** A customer of the SpazaSure customer app, as admins see them. */

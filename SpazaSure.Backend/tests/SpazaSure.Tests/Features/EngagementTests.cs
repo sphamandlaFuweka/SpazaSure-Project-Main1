@@ -454,7 +454,9 @@ public class LastSeenTests
         var svc = new AuthenticationService(db, ConfigHelper.Build());
         await svc.RegisterAsync(new RegisterRequest("supplier", "seen@test.com", "0820000009", "Password123!",
             "Seen Co", "Lindiwe", null, null, null, AcceptedPrivacyNotice: true), "127.0.0.1");
-        var (_, _, login) = await svc.LoginAsync(new LoginRequest("seen@test.com", null, "Password123!"), "127.0.0.1");
+        db.Suppliers.Single().AccessApprovedAt = DateTime.UtcNow;
+        db.SaveChanges();
+        var (_, _, login, _) = await svc.LoginAsync(new LoginRequest("seen@test.com", null, "Password123!"), "127.0.0.1");
         var user = db.Users.Single(u => u.Email == "seen@test.com");
         user.LastSeenAt.Should().NotBeNull();
 

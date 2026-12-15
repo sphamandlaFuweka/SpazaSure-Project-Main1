@@ -63,7 +63,8 @@ builder.Services.AddRateLimiter(o =>
             return RateLimitPartition.GetFixedWindowLimiter("sms-opt-out:" + ip, _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 });
 
-        if (IsAuthPath(path, "/login", "/register"))
+        // Includes the admin sign-in code: 20 a minute, and each code dies after 5 wrong tries
+        if (IsAuthPath(path, "/login", "/register", "/verify-code"))
             return RateLimitPartition.GetFixedWindowLimiter("auth:" + ip, _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
 

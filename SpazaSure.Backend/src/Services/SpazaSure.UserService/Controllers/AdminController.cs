@@ -26,7 +26,8 @@ public class AdminController(SpazaSureDbContext db, AddressGeocodingSignal geoco
     {
         var suppliers = await db.Suppliers.AsNoTracking()
             .Include(s => s.Branches)
-            .Where(s => s.Status == "verified" || s.Status == "active" || s.Status == "pending")
+            .Where(s => (s.Status == "verified" || s.Status == "active" || s.Status == "pending")
+                && s.AccessApprovedAt != null)
             .ToListAsync();
         var locations = suppliers.SelectMany(s => SupplierReach.Locations(s)
                 .Where(l => l.Latitude is not null && l.Longitude is not null)
@@ -74,7 +75,10 @@ public class AdminController(SpazaSureDbContext db, AddressGeocodingSignal geoco
             if (status == "verified")
                 query = query.Where(s => s.Status == "verified");
             else if (status == "pending")
-                query = query.Where(s => s.Status != "verified" && s.Status != "suspended");
+                query = query.Where(s => s.Status != "verified" && s.Status != "suspended" && s.Status != "declined");
+            // Requests to join that no admin has answered yet
+            else if (status == "requests")
+                query = query.Where(s => s.AccessApprovedAt == null && s.Status != "declined");
         }
 
         var total = await query.CountAsync();
@@ -92,6 +96,8 @@ public class AdminController(SpazaSureDbContext db, AddressGeocodingSignal geoco
                 s.Tier,
                 IsVerified = s.Status == "verified",
                 s.Status,
+                // False while the supplier's request to join waits for an admin
+                AccessApproved = s.AccessApprovedAt != null,
                 IdentityCheckStatus = s.IdentityCheckStatus,
                 s.City,
                 s.Province,
@@ -111,6 +117,40 @@ public class AdminController(SpazaSureDbContext db, AddressGeocodingSignal geoco
             .ToListAsync();
 
         return Ok(ApiResponse<object>.Ok(new { items, total, page, pageSize }));
+    }
+
+    /// <summary>Accepts a supplier's request to join: they can sign in to the portal from now on.</summary>
+    [HttpPatch("suppliers/{id}/approve-access")]
+    public async Task<IActionResult> ApproveSupplierAccess(Guid id)
+    {
+        var supplier = await db.Suppliers.FindAsync(id);
+        if (supplier is null) return NotFound(ApiResponse.Fail("Supplier not found."));
+        if (supplier.AccessApprovedAt is not null) return Ok(ApiResponse.Ok("This supplier can already sign in."));
+
+        supplier.AccessApprovedAt = DateTime.UtcNow;
+        // Business verification comes next; without manual approval they go live straight away
+        var rules = await PlatformSettingsStore.LoadAsync(db);
+        supplier.Status = rules.RequireSupplierApproval ? "pending" : "active";
+        await db.SaveChangesAsync();
+        events.PublishNotification(supplier.UserId.ToString(), "account", "Welcome to SpazaSure",
+            "Your request to join was approved. Sign in to the supplier portal to set up your business.",
+            priority: "high", referenceId: supplier.Id.ToString(), routingKey: "account.access_approved");
+        return Ok(ApiResponse.Ok("Request approved. The supplier can now sign in."));
+    }
+
+    /// <summary>Turns down a supplier's request to join: they can't sign in.</summary>
+    [HttpPatch("suppliers/{id}/decline-access")]
+    public async Task<IActionResult> DeclineSupplierAccess(Guid id)
+    {
+        var supplier = await db.Suppliers.FindAsync(id);
+        if (supplier is null) return NotFound(ApiResponse.Fail("Supplier not found."));
+        if (supplier.AccessApprovedAt is not null)
+            return Conflict(ApiResponse.Fail("This supplier already has access. Suspend them instead."));
+
+        supplier.Status = "declined";
+        await RevokeSessionsAsync(supplier.UserId);
+        await db.SaveChangesAsync();
+        return Ok(ApiResponse.Ok("Request declined."));
     }
 
     [HttpPatch("suppliers/{id}/verify")]

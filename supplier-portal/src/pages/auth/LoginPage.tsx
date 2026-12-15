@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, ArrowRight, Package, TrendingUp, ShieldCheck, Users, Lock, BadgeCheck } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Package, TrendingUp, ShieldCheck, Users, Lock, BadgeCheck, MailCheck } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { Spinner } from '../../components/ui';
 import { authApi, profileApi } from '../../services/api';
@@ -35,6 +35,9 @@ export default function LoginPage() {
   const [ready, setReady] = useState(false);
   const { setUser } = useAuthStore();
   const navigate = useNavigate();
+  // Admins: the password was right and a sign-in code was emailed
+  const [challenge, setChallenge] = useState<{ challengeId: string; email: string; signInEmail: string } | null>(null);
+  const [code, setCode] = useState('');
 
   useEffect(() => { const t = setTimeout(() => setReady(true), 50); return () => clearTimeout(t); }, []);
 
@@ -42,12 +45,56 @@ export default function LoginPage() {
     resolver: zodResolver(schema),
   });
 
+  const showError = (err: unknown) => {
+    const response = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
+    if (response?.data?.message) toast.error(response.data.message);
+    // No response at all: offline, or the browser blocked the request. Not a wrong password.
+    else if (!response) toast.error("Can't reach SpazaSure right now. Check your connection and try again.");
+    else if ((response.status ?? 0) >= 500) toast.error('Something went wrong on our side. Please try again in a few minutes.');
+    else toast.error('Invalid email or password. Please try again.');
+  };
+
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
       const res = await authApi.login(data.email, data.password, activeRole);
       if (!res.success) { toast.error(res.message || 'Login failed'); return; }
-      const { accessToken, refreshToken, expiresAt, role, userId } = res.data;
+      if (res.data?.requiresCode) {
+        setChallenge({ challengeId: res.data.challengeId, email: res.data.email, signInEmail: data.email });
+        setCode('');
+        toast.success(res.message || 'We emailed you a sign-in code.');
+        return;
+      }
+      await completeSignIn(res.data, data.email);
+    } catch (err: unknown) {
+      showError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSubmitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challenge || code.length !== 6) return;
+    setLoading(true);
+    try {
+      const res = await authApi.verifyLoginCode(challenge.challengeId, code);
+      if (!res.success) { toast.error(res.message || 'That code did not work'); return; }
+      await completeSignIn(res.data, challenge.signInEmail);
+    } catch (err: unknown) {
+      showError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const completeSignIn = async (
+    session: { accessToken: string; refreshToken: string; expiresAt: string | number; role: string; userId: string },
+    email: string,
+  ) => {
+    const data = { email };
+    {
+      const { accessToken, refreshToken, expiresAt, role, userId } = session;
       const userRole: 'supplier' | 'admin' = role === 'admin' ? 'admin' : 'supplier';
       if (userRole !== activeRole) {
         // The server already refuses these; this only guards against an unexpected response
@@ -94,15 +141,6 @@ export default function LoginPage() {
 
       toast.success('Welcome back!');
       setTimeout(() => navigate(__APP_TARGET__ === 'admin' ? '/admin/dashboard' : '/dashboard'), 50);
-    } catch (err: unknown) {
-      const response = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
-      if (response?.data?.message) toast.error(response.data.message);
-      // No response at all: offline, or the browser blocked the request. Not a wrong password.
-      else if (!response) toast.error("Can't reach SpazaSure right now. Check your connection and try again.");
-      else if ((response.status ?? 0) >= 500) toast.error('Something went wrong on our side. Please try again in a few minutes.');
-      else toast.error('Invalid email or password. Please try again.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -189,6 +227,39 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {challenge ? (
+              <form onSubmit={onSubmitCode} className="space-y-4 short:space-y-3">
+                <div className="flex items-start gap-3 rounded-xl bg-primary-50 border border-primary-100 p-3 text-sm text-gray-700">
+                  <MailCheck size={18} className="text-primary mt-0.5 flex-shrink-0" />
+                  <span>We emailed a 6-digit sign-in code to <span className="font-semibold">{challenge.email}</span>. It works for 10 minutes.</span>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Sign-in code</label>
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    placeholder="123456"
+                    className="w-full px-4 py-3 rounded-xl border text-lg tracking-[0.4em] font-bold text-center bg-gray-50 focus:bg-white border-gray-200 focus:border-[#607CC8] focus:ring-2 focus:ring-[#607CC8]/10 outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading || code.length !== 6}
+                  className="w-full py-3.5 rounded-xl font-bold text-white text-sm transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                  style={{ background: 'linear-gradient(135deg, #25449A, #3F5DB0, #25449A)' }}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    {loading ? <Spinner size="sm" /> : <>Verify and sign in <ArrowRight size={16} /></>}
+                  </span>
+                </button>
+                <button type="button" onClick={() => setChallenge(null)} className="w-full text-xs font-semibold text-[#3F5DB0] hover:text-[#25449A]">
+                  Didn't get it? Sign in again for a new code
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 short:space-y-3">
               {/* Email */}
               <div>
@@ -272,13 +343,14 @@ export default function LoginPage() {
                 </span>
               </button>
             </form>
+            )}
 
-            {/* Register link (supplier only) */}
+            {/* Request access link (supplier only) */}
             {activeRole === 'supplier' && (
               <p className="text-center text-sm text-gray-500 mt-5">
-                Don't have an account?{' '}
+                New supplier?{' '}
                 <Link to="/register" className="font-semibold text-[#3F5DB0] hover:text-[#25449A] transition-colors">
-                  Create one
+                  Request to join
                 </Link>
               </p>
             )}

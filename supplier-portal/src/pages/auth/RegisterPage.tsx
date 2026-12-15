@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, CheckCircle, ArrowRight, Building2, User, Lock } from 'lucide-react';
+import { Eye, EyeOff, CheckCircle, ArrowRight, Building2, User, Lock, MailCheck } from 'lucide-react';
 import { Spinner } from '../../components/ui';
 import AddressAutocomplete from '../../components/ui/AddressAutocomplete';
 import { authApi } from '../../services/api';
-import { useAuthStore } from '../../store/authStore';
 
 const schema = z.object({
   companyName: z.string().min(2, 'Required'),
@@ -41,8 +40,8 @@ export default function RegisterPage() {
   const [showPw, setShowPw] = useState(false);
   const [step, setStep] = useState(0);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
-  const navigate = useNavigate();
-  const { setUser } = useAuthStore();
+  // Signing up is a request to join: an admin approves it before the supplier can sign in
+  const [requestSent, setRequestSent] = useState<string | null>(null);
 
   const { register, handleSubmit, trigger, setValue, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -62,7 +61,7 @@ export default function RegisterPage() {
   };
 
   const onSubmit = async (data: FormData) => {
-    if (!acceptedPrivacy) { toast.error('Please read and accept the privacy notice to register.'); return; }
+    if (!acceptedPrivacy) { toast.error('Please read and accept the privacy notice to send your request.'); return; }
     setLoading(true);
     try {
       const res = await authApi.register({
@@ -82,28 +81,13 @@ export default function RegisterPage() {
       });
 
       if (!res.success) {
-        toast.error(res.message || 'Registration failed');
+        toast.error(res.message || 'Your request could not be sent');
         return;
       }
-
-      const { accessToken, refreshToken, expiresAt, userId } = res.data;
-      setUser({
-        id: userId,
-        email: data.email,
-        companyName: data.companyName,
-        role: 'supplier',
-        tier: 'basic',
-        isVerified: false,
-        token: accessToken,
-        refreshToken,
-        tokenExpiresAt: expiresAt,
-      });
-
-      toast.success('Account created! Complete your profile to get verified.');
-      navigate('/dashboard');
+      setRequestSent(data.email);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Registration failed. Please try again.');
+      toast.error(msg || 'Your request could not be sent. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -129,7 +113,7 @@ export default function RegisterPage() {
 
           <div className="inline-flex items-center gap-2 bg-[#4CAF50]/15 border border-[#4CAF50]/25 rounded-full px-3.5 py-1.5 mb-5 w-fit">
             <span className="w-1.5 h-1.5 rounded-full bg-[#4CAF50] animate-pulse" />
-            <span className="text-[11px] font-bold text-[#4CAF50] tracking-wide uppercase">Join 100+ Verified Suppliers</span>
+            <span className="text-[11px] font-bold text-[#4CAF50] tracking-wide uppercase">Suppliers join by approval</span>
           </div>
 
           <h2 className="text-4xl font-black text-white leading-[1.1] tracking-tight mb-4">
@@ -138,11 +122,11 @@ export default function RegisterPage() {
             spaza marketplace
           </h2>
           <p className="text-[#A7C4B0] text-sm leading-relaxed mb-8 max-w-sm">
-            Register as a verified supplier and start reaching thousands of spaza shops across South Africa.
+            Request to join as a supplier. Our team reviews every request before an account is opened.
           </p>
 
           <div className="space-y-3 mb-8">
-            {['Free to register — no upfront cost', 'Approval within 2 business days', 'Start selling immediately after approval', 'Dedicated onboarding support'].map((item) => (
+            {['Free to join, no upfront cost', 'Every request reviewed within 2 business days', 'Sign in and start selling once approved', 'Dedicated onboarding support'].map((item) => (
               <div key={item} className="flex items-center gap-3">
                 <div className="w-5 h-5 rounded-full bg-[#4CAF50]/20 flex items-center justify-center flex-shrink-0">
                   <CheckCircle size={11} className="text-[#4CAF50]" />
@@ -153,7 +137,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="mt-auto bg-white/[0.04] border border-white/[0.07] rounded-2xl p-5">
-            <p className="text-[#7A9E8A] text-xs font-bold uppercase tracking-wide mb-3">Required documents after registration</p>
+            <p className="text-[#7A9E8A] text-xs font-bold uppercase tracking-wide mb-3">Required documents once you're approved</p>
             <div className="space-y-2">
               {['CIPC Certificate', 'Tax Clearance Certificate', 'BEE Certificate'].map((doc) => (
                 <div key={doc} className="flex items-center gap-2.5">
@@ -178,9 +162,24 @@ export default function RegisterPage() {
           </div>
 
           <div className="bg-white rounded-3xl shadow-[0_8px_40px_rgba(0,0,0,0.10)] border border-gray-100/80 p-8">
+            {requestSent ? (
+              <div className="text-center py-6">
+                <div className="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-5">
+                  <MailCheck size={26} className="text-emerald-600" />
+                </div>
+                <h2 className="text-2xl font-black text-gray-900 tracking-tight mb-2">Request sent</h2>
+                <p className="text-gray-500 text-sm leading-relaxed max-w-sm mx-auto">
+                  Thanks for asking to join SpazaSure. Our team will review your request and email{' '}
+                  <span className="font-semibold text-gray-700">{requestSent}</span> once you can sign in,
+                  usually within 2 business days.
+                </p>
+                <Link to="/login" className="btn-secondary inline-flex mt-7">Back to sign in</Link>
+              </div>
+            ) : (
+            <>
             <div className="mb-7">
-              <h2 className="text-2xl font-black text-gray-900 tracking-tight">Create Supplier Account</h2>
-              <p className="text-gray-400 text-sm mt-1 font-medium">Your account will be active immediately. Verification follows.</p>
+              <h2 className="text-2xl font-black text-gray-900 tracking-tight">Request to join as a supplier</h2>
+              <p className="text-gray-400 text-sm mt-1 font-medium">We review every request. You can sign in once it's approved.</p>
             </div>
 
             {/* Step Indicator */}
@@ -300,7 +299,7 @@ export default function RegisterPage() {
                 ) : (
                   <button type="submit" disabled={loading || !acceptedPrivacy} className="btn-primary flex-1 flex items-center justify-center gap-2">
                     {loading ? <Spinner size="sm" /> : <CheckCircle size={15} />}
-                    {loading ? 'Creating account...' : 'Create Account'}
+                    {loading ? 'Sending request...' : 'Send request'}
                   </button>
                 )}
               </div>
@@ -310,6 +309,8 @@ export default function RegisterPage() {
               Already have an account?{' '}
               <Link to="/login" className="text-primary font-bold hover:underline">Sign in</Link>
             </p>
+            </>
+            )}
           </div>
         </div>
       </div>
