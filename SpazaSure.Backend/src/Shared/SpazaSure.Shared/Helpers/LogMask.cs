@@ -10,4 +10,11 @@ public static class LogMask
         var at = email.IndexOf('@');
         return at <= 0 ? "***" : $"{email[0]}***{email[at..]}";
     }
+
+    /// <summary>"+27821234567" becomes "***567".</summary>
+    public static string Phone(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return "(none)";
+        return phone.Length <= 3 ? "***" : $"***{phone[^3..]}";
+    }
 }

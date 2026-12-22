@@ -787,6 +787,58 @@ export const adminSmsApi = {
     api.post('/admin/sms-broadcast/preview', { audiences: [], message, waitlistIds }).then((r) => unwrap<SmsBroadcastPreview>(r)),
 };
 
+export type DirectChannel = 'sms' | 'email';
+
+export interface DirectMessageStatus {
+  smsConfigured: boolean;
+  emailConfigured: boolean;
+  maxRecipients: number;
+  maxSmsCharacters: number;
+  maxEmailCharacters: number;
+}
+
+export interface DirectPerson {
+  userId: string;
+  name: string;
+  role: string;
+  phone: string | null;
+  email: string | null;
+}
+
+export interface DirectRecipient {
+  to: string;
+  name: string | null;
+  role: string | null;
+  optedOut: boolean;
+}
+
+export interface DirectMessagePreview {
+  recipients: DirectRecipient[];
+  total: number;
+  tooMany: boolean;
+  invalid: string[];
+  sample: { text?: string; characters?: number; subject?: string; html?: string } | null;
+}
+
+export interface DirectResult {
+  to: string;
+  name: string | null;
+  sent: boolean;
+  error: string | null;
+}
+
+/** An admin's own SMS or email to particular people (master admins only). */
+export const adminDirectMessageApi = {
+  status: () => api.get('/admin/direct-messages').then((r) => unwrap<DirectMessageStatus>(r)),
+  people: (q: string) =>
+    api.get('/admin/direct-messages/people', { params: { q } }).then((r) => unwrap<DirectPerson[]>(r)),
+  preview: (channel: DirectChannel, to: string[], subject: string, message: string) =>
+    api.post('/admin/direct-messages/preview', { channel, to, subject, message }).then((r) => unwrap<DirectMessagePreview>(r)),
+  send: (channel: DirectChannel, to: string[], subject: string, message: string) =>
+    api.post('/admin/direct-messages', { channel, to, subject, message })
+      .then((r) => ({ results: unwrap<DirectResult[]>(r), message: r.data?.message as string | undefined })),
+};
+
 /** Saves data as a .json file in the browser. */
 export const downloadJson = (data: unknown, fileName: string) => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

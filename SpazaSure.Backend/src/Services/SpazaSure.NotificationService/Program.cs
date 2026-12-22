@@ -52,6 +52,7 @@ builder.Services.AddTransient<SpazaSure.Infrastructure.Messaging.ISmsSender>(sp 
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsNotifier>();
 // Admin announcement SMS to people who agreed to marketing
 builder.Services.AddSingleton<SpazaSure.NotificationService.Services.SmsBroadcast>();
+builder.Services.AddScoped<SpazaSure.NotificationService.Services.DirectMessenger>();
 
 // Automated emails: waitlist confirmations, welcome, feature tips and reminders
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
